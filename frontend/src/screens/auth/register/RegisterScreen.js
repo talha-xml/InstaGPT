@@ -10,6 +10,8 @@ import {
 } from 'react-native';
 
 import styles from './RegisterScreen.styles';
+import { registerUser } from '../../../services/api';
+import { saveToken } from '../../../services/authStorage';
 
 export default function RegisterScreen({ navigation }) {
   const [name, setName] = useState('');
@@ -17,8 +19,9 @@ export default function RegisterScreen({ navigation }) {
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [error, setError] = useState('');
+  const [loading, setLoading] = useState(false);
 
-  const handleRegister = () => {
+  const handleRegister = async () => {
     if (!name.trim() || !email.trim() || !password || !confirmPassword) {
       setError('Please complete all fields.');
       return;
@@ -26,6 +29,11 @@ export default function RegisterScreen({ navigation }) {
 
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
       setError('Please enter a valid email address.');
+      return;
+    }
+
+    if (name.trim().length > 100) {
+      setError('Name cannot exceed 100 characters.');
       return;
     }
 
@@ -39,7 +47,26 @@ export default function RegisterScreen({ navigation }) {
       return;
     }
 
-    setError('Registration will be connected to our backend next.');
+    try {
+      setError('');
+      setLoading(true);
+
+      // Register with backend
+      const result = await registerUser(name.trim(), email.trim(), password);
+
+      // Save JWT securely
+      await saveToken(result.token);
+
+      // Navigate to Dashboard
+      navigation.reset({
+        index: 0,
+        routes: [{ name: 'Dashboard' }]
+      });
+    } catch (error) {
+      setError(error.message || 'Registration failed. Please try again.');
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
@@ -97,8 +124,10 @@ export default function RegisterScreen({ navigation }) {
 
           {!!error && <Text style={styles.error}>{error}</Text>}
 
-          <TouchableOpacity style={styles.button} onPress={handleRegister}>
-            <Text style={styles.buttonText}>Create Account</Text>
+          <TouchableOpacity style={styles.button} onPress={handleRegister} disabled={loading}>
+            <Text style={styles.buttonText}>
+              {loading ? 'Creating Account...' : 'Create Account'}
+            </Text>
           </TouchableOpacity>
         </View>
 

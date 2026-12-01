@@ -1,14 +1,15 @@
 const pool = require('../config/database');
 
 // Store a new OAuth state
-const createOAuthState = async (userId, stateHash, expiresAt) => {
+const createOAuthState = async (userId, stateHash, expiresAt, returnUrl) => {
   const query = `
-    INSERT INTO instagram_oauth_states (user_id, state_hash, expires_at)
-    VALUES ($1, $2, $3)
-    RETURNING id, user_id, expires_at
+    INSERT INTO instagram_oauth_states
+      (user_id, state_hash, expires_at, return_url)
+    VALUES ($1, $2, $3, $4)
+    RETURNING id, user_id, expires_at, return_url
   `;
 
-  const result = await pool.query(query, [userId, stateHash, expiresAt]);
+  const result = await pool.query(query, [userId, stateHash, expiresAt, returnUrl]);
 
   return result.rows[0];
 };
@@ -16,7 +17,7 @@ const createOAuthState = async (userId, stateHash, expiresAt) => {
 // Find a valid, unused OAuth state
 const findValidOAuthState = async (stateHash) => {
   const query = `
-    SELECT id, user_id, state_hash, expires_at
+    SELECT id, user_id, state_hash, expires_at, return_url
     FROM instagram_oauth_states
     WHERE state_hash = $1
       AND expires_at > CURRENT_TIMESTAMP
@@ -36,10 +37,11 @@ const consumeValidOAuthState = async (stateHash) => {
     WHERE state_hash = $1
       AND consumed_at IS NULL
       AND expires_at > CURRENT_TIMESTAMP
-    RETURNING id, user_id
+    RETURNING id, user_id, return_url
   `;
 
   const result = await pool.query(query, [stateHash]);
+
   return result.rows[0] || null;
 };
 

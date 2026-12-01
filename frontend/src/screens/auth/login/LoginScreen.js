@@ -10,23 +10,41 @@ import {
 } from 'react-native';
 
 import styles from './LoginScreen.styles';
+import { loginUser } from '../../../services/api';
+import { saveToken } from '../../../services/authStorage';
 
 export default function LoginScreen({ navigation }) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
+  const [loading, setLoading] = useState(false);
 
-  const handleLogin = () => {
-    if (!email.trim() || !password.trim()) {
+  const handleLogin = async () => {
+    if (!email.trim() || !password) {
       setError('Please enter your email and password.');
       return;
     }
 
-    setError('');
-    navigation.reset({
-      index: 0,
-      routes: [{ name: 'Dashboard' }]
-    });
+    try {
+      setError('');
+      setLoading(true);
+
+      // Authenticate with backend
+      const result = await loginUser(email, password);
+
+      // Save JWT securely
+      await saveToken(result.token);
+
+      // Navigate to Dashboard
+      navigation.reset({
+        index: 0,
+        routes: [{ name: 'Dashboard' }]
+      });
+    } catch (error) {
+      setError(error.message || 'Login failed. Please try again.');
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
@@ -65,8 +83,8 @@ export default function LoginScreen({ navigation }) {
 
           {!!error && <Text style={styles.error}>{error}</Text>}
 
-          <TouchableOpacity style={styles.button} onPress={handleLogin}>
-            <Text style={styles.buttonText}>Login</Text>
+          <TouchableOpacity style={styles.button} onPress={handleLogin} disabled={loading}>
+            <Text style={styles.buttonText}>{loading ? 'Logging in...' : 'Login'}</Text>
           </TouchableOpacity>
         </View>
 

@@ -19,7 +19,16 @@ const router = express.Router();
 // Start Instagram OAuth (requires an authenticated InstaGPT user)
 router.get('/start', authMiddleware, async (req, res) => {
   try {
-    const loginUrl = await generateInstagramLoginUrl(req.user.id);
+    const { returnUrl } = req.query;
+
+    if (!returnUrl || typeof returnUrl !== 'string') {
+      return res.status(400).json({
+        status: 'error',
+        message: 'Mobile app return URL is required.'
+      });
+    }
+
+    const loginUrl = await generateInstagramLoginUrl(req.user.id, returnUrl);
 
     res.json({
       status: 'success',
@@ -37,6 +46,7 @@ router.get('/start', authMiddleware, async (req, res) => {
 });
 
 // Meta redirects here after the user completes login
+
 router.get('/callback', async (req, res) => {
   try {
     const { code, state, error } = req.query;
@@ -48,10 +58,8 @@ router.get('/callback', async (req, res) => {
       });
     }
 
-    // Hash the returned state before checking the database
     const stateHash = crypto.createHash('sha256').update(state).digest('hex');
 
-    // Atomically validate and consume the state
     const oauthState = await consumeValidOAuthState(stateHash);
 
     if (!oauthState) {
@@ -64,48 +72,40 @@ router.get('/callback', async (req, res) => {
     if (error) {
       return res.status(400).json({
         status: 'error',
-        message: 'Instagram authorization was not completed.'
+        message: 'Facebook authorization was not completed.'
       });
     }
 
     if (!code || typeof code !== 'string') {
       return res.status(400).json({
         status: 'error',
-        message: 'Instagram authorization code is missing.'
+        message: 'Authorization code is missing.'
       });
     }
 
-    // Exchange authorization code for an access token
+    // Exchange authorization code for Meta access token
     const tokenData = await exchangeInstagramCode(code);
 
-    // Verify the returned token with Meta
+    // Verify Meta access token
     const tokenInfo = await verifyInstagramToken(tokenData.accessToken);
 
     if (!tokenInfo.isValid || tokenInfo.appId !== process.env.META_APP_ID) {
       throw new Error('Instagram token verification failed.');
     }
 
-    if (!tokenInfo.userId) {
-      throw new Error('Meta user ID is missing from the verified token.');
-    }
-
-    // Discover Instagram accounts assigned through this login
-    const accounts = await getAuthorizedInstagramAccounts(tokenData.accessToken, tokenInfo.userId);
-
+    // Discover Instagram Professional accounts authorized for this login
+    const accounts = await getAuthorizedInstagramAccounts(tokenData.accessToken);
     if (!accounts.length) {
-      throw new Error('No authorized Instagram accounts were returned by Meta.');
+      throw new Error('No linked Instagram Professional accounts were found.');
     }
 
-    // Encrypt the token before storing it
-    const encryptedAccessToken = encryptToken(tokenData.accessToken);
-
-    // Meta reports 0 when the token has no expiry
-    const tokenExpiresAt = tokenInfo.expiresAt ? new Date(tokenInfo.expiresAt * 1000) : null;
-
-    // Save each authorized Instagram account for this InstaGPT user
     const savedAccounts = [];
 
     for (const account of accounts) {
+      const encryptedAccessToken = encryptToken(tokenData.accessToken);
+
+      const tokenExpiresAt = tokenInfo.expiresAt ? new Date(tokenInfo.expiresAt * 1000) : null;
+
       const savedAccount = await createInstagramAccount({
         userId: oauthState.user_id,
         instagramUserId: account.instagramUserId,
@@ -118,31 +118,14 @@ router.get('/callback', async (req, res) => {
       savedAccounts.push(savedAccount);
     }
 
-    // Log safe metadata only
     console.log('Instagram account connection successful.');
     console.log('InstaGPT user ID:', oauthState.user_id);
     console.log('Connected Instagram accounts:', savedAccounts.length);
-    console.log('Token type:', tokenInfo.tokenType);
-    console.log('Token expiry:', tokenInfo.expiresAt);
 
-    // Never expose the access token to the browser
-    return res.json({
-      status: 'success',
-      message: 'Instagram account connected and saved successfully.',
-      accounts: savedAccounts.map((account) => ({
-        id: account.id,
-        instagramUserId: account.instagram_user_id,
-        username: account.username,
-        accountType: account.account_type,
-        connectionStatus: account.connection_status
-      })),
-      token: {
-        valid: tokenInfo.isValid,
-        type: tokenInfo.tokenType,
-        expiresAt: tokenInfo.expiresAt,
-        permissions: tokenInfo.scopes
-      }
-    });
+    const returnUrl = new URL(oauthState.return_url);
+    returnUrl.searchParams.set('status', 'success');
+
+    return res.redirect(returnUrl.toString());
   } catch (error) {
     console.error('Instagram OAuth callback error:', error.message);
 

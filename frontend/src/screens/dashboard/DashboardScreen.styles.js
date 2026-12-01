@@ -66,6 +66,17 @@ const styles = StyleSheet.create({
     borderColor: '#EEE5F1'
   },
 
+  dropdownUserHeader: {
+    paddingVertical: 10,
+    paddingHorizontal: 15
+  },
+
+  dropdownUserName: {
+    fontSize: 13,
+    color: '#786A80',
+    fontWeight: '600'
+  },
+
   dropdownItem: {
     paddingVertical: 12,
     paddingHorizontal: 15
@@ -145,6 +156,14 @@ const styles = StyleSheet.create({
     fontSize: 10,
     color: '#C13584',
     fontWeight: 'bold'
+  },
+
+  connectedBadge: {
+    backgroundColor: '#E6F4EA'
+  },
+
+  connectedText: {
+    color: '#1E8E3E'
   },
 
   pausedBadge: {

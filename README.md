@@ -1,266 +1,87 @@
-# InstaGPT – Instagram AI Agent
+# InstaGPT — AI-Powered Instagram Management Agent
 
-An AI-powered Instagram management agent designed to analyze content, assist with publishing, organize follower information, generate personalized messages, and manage supported Instagram activities.
+InstaGPT is a commercial SaaS platform that lets users connect their Instagram Professional accounts and run a human-like AI agent to manage content publishing, intelligent engagement, follower analysis, and personalized outreach.
+
+---
 
 ## Tech Stack
 
-| Component                      | Technology                         |
-| ------------------------------ | ---------------------------------- |
-| Mobile App                     | React Native + Expo                |
-| Language                       | JavaScript                         |
-| Backend                        | Node.js + Express.js               |
-| Browser Automation (Prototype) | Playwright                         |
-| AI Service                     | Python + FastAPI                   |
-| Agent Framework                | LangGraph                          |
-| LLM Integration                | LangChain + Ollama                 |
-| Local LLM                      | Qwen 2.5 (0.5B)                    |
-| Database                       | PostgreSQL 14                      |
-| Vector Search                  | pgvector 0.8.1                     |
-| Background Jobs                | Redis + BullMQ (planned)           |
-| Notifications                  | Firebase Cloud Messaging (planned) |
+| Layer | Technologies |
+| :--- | :--- |
+| **Mobile App (`frontend/`)** | React Native, Expo, React Navigation, Expo SecureStore, Expo WebBrowser |
+| **Backend API (`backend/`)** | Node.js, Express 5, PostgreSQL (`pg`), JWT, bcryptjs, Multer, Cloudinary, Playwright |
+| **AI Agent (`ai-service/`)** | Python, FastAPI, LangGraph, Ollama (Qwen / Llama) |
+| **Instagram Integration** | Official Meta Instagram Graph API & Meta OAuth (encrypted token storage) |
+
+---
 
 ## Project Structure
 
 ```text
 Instagram AI Agent/
-├── mobile/
-│   ├── App.js
+├── frontend/             # React Native + Expo mobile app
 │   └── src/
-│       ├── screens/
-│       │   ├── auth/
-│       │   ├── dashboard/
-│       │   └── instagram/
-│       └── services/
-│
-├── backend/
-│   ├── .auth/
-│   │   └── instagram/
-│   ├── src/
-│   │   └── services/
-│   │       └── instagramBrowser.js
-│   ├── server.js
-│   └── package.json
-│
-├── ai-service/
-│   ├── app/
-│   │   ├── __init__.py
-│   │   ├── main.py
-│   │   └── graph.py
-│   └── requirements.txt
-│
-├── llm/
-├── infrastructure/
-├── docs/
-├── .gitignore
-├── .env.example
+│       ├── screens/      # Login, Register, Dashboard, ConnectInstagram
+│       └── services/     # API client & secure JWT storage
+├── backend/              # Node.js + Express REST API & scheduler
+│   └── src/
+│       ├── config/       # PostgreSQL pool & agent table initialization
+│       ├── middleware/   # JWT auth middleware
+│       ├── repositories/ # Users, Instagram accounts, OAuth state, Agent memory
+│       ├── routes/       # /api/auth, /api/instagram/oauth, /api/agent
+│       ├── services/     # Meta OAuth, Instagram API, AI bridge, Cloudinary, Scheduler
+│       └── utils/        # AES token encryption
+├── ai-service/           # Python + FastAPI + LangGraph AI service
+│   └── app/
+│       ├── main.py       # FastAPI server
+│       └── graph.py      # LangGraph workflow with local Qwen/Llama via Ollama
 └── README.md
 ```
 
-_The Python virtual environment (`venv/`) is local to the AI service and should not be committed to Git._
+---
 
-## Implemented So Far
+## Core Workflow
 
-### Mobile Application
+1. **User Authentication**:
+   - Users register or log in via `/api/auth/register` and `/api/auth/login`.
+   - The mobile app stores the JWT securely and uses it for all protected requests.
 
-- React Native + Expo initialized.
-- Login and registration screens created.
-- Dashboard implemented.
-- Backend connection status displayed.
-- Instagram connection screen created.
-- Open and close Instagram browser controls integrated.
+2. **Instagram Account Connection**:
+   - From the **Connect Instagram** screen, the user initiates Meta OAuth (`/api/instagram/oauth/start`).
+   - Meta redirects to `/api/instagram/oauth/callback`, where the backend verifies the token, discovers linked Instagram Professional accounts, encrypts the access token, and stores it in PostgreSQL.
+   - Users can **Disconnect** (`/api/instagram/disconnect`) or **Reconnect** at any time.
 
-### Backend
+3. **AI Agent Control & Scheduling**:
+   - On the **Dashboard**, users can **Activate**, **Pause**, or **Resume** their agent (`/api/agent/start`, `/api/agent/pause`, `/api/agent/resume`).
+   - A background scheduler (`agentScheduler.js`) checks every 60 seconds for due scheduled posts and active agents (respecting human-like breaks and daily limits).
 
-- Node.js + Express initialized.
-- CORS and dotenv configured.
-- Backend health-check endpoint implemented.
-- Playwright installed with Chromium.
-- Persistent browser context configured.
-- Instagram browser start and close endpoints implemented.
-
-### Database
-
-- PostgreSQL 14 installed and running.
-- Dedicated database user created.
-- `instagpt` database created.
-- pgvector 0.8.1 installed and enabled.
-
-### Python AI Service
-
-- Python virtual environment configured.
-- FastAPI application initialized.
-- Health-check endpoints implemented.
-- LangGraph installed and configured.
-- Three-node agent workflow created:
-  - Receive message
-  - Process message
-  - Generate response
-- LangChain Ollama integration installed.
-- Local Qwen 2.5 (0.5B) model connected through Ollama.
-- Actual AI-generated responses successfully tested through FastAPI.
-
-## Backend API
-
-| Method | Endpoint                       | Purpose                 |
-| ------ | ------------------------------ | ----------------------- |
-| GET    | `/`                            | Backend health check    |
-| POST   | `/api/instagram/browser/start` | Open Instagram browser  |
-| POST   | `/api/instagram/browser/close` | Close Instagram browser |
-
-## AI Service API
-
-| Method | Endpoint      | Purpose                                                                            |
-| ------ | ------------- | ---------------------------------------------------------------------------------- |
-| GET    | `/`           | AI service health check                                                            |
-| GET    | `/health`     | AI service status                                                                  |
-| POST   | `/agent/test` | Send a message through the LangGraph workflow and receive an AI-generated response |
-
-### AI Agent Workflow
-
-```text
-        User Message
-              |
-              v
-           FastAPI
-              |
-              v
-       LangGraph Workflow
-              |
-              v
-       Receive Message
-              |
-              v
-       Process Message
-              |
-              v
-      Generate Response
-              |
-              v
-      Ollama + Qwen 2.5
-              |
-              v
-       AI-Generated Reply
-```
-
-## Running the Project
-
-### Backend
-
-```bash
-cd backend
-node server.js
-```
-
-### Mobile Application
-
-```bash
-cd mobile
-npx expo start
-```
-
-Connect the Android device through Expo Go.
-
-### Ollama (Global Terminal)
-
-Start the local Ollama server:
-
-```bash
-ollama serve
-```
-
-The Qwen model used by the AI service is:
-
-```bash
-ollama run qwen2.5:0.5b
-```
-
-### Python AI Service
-
-Open a separate terminal and navigate to the AI service:
-
-```bash
-cd ai-service
-```
-
-Activate the virtual environment:
-
-```bash
-source venv/bin/activate
-```
-
-Install dependencies when required:
-
-```bash
-pip install -r requirements.txt
-```
-
-Start FastAPI:
-
-```bash
-uvicorn app.main:app --reload
-```
-
-Access the API documentation:
-
-```text
-http://127.0.0.1:8000/docs
-```
-
-## Database Configuration
-
-- Database: `instagpt`
-- User: `instagpt_user`
-- PostgreSQL: `14`
-- pgvector: `0.8.1`
-
-The database password should be configured securely through environment variables.
-
-## Current Development Status
-
-### Completed
-
-- [x] React Native application setup
-- [x] Backend initialization
-- [x] Mobile-to-backend communication
-- [x] Instagram browser integration prototype
-- [x] Persistent browser profile configuration
-- [x] PostgreSQL setup
-- [x] pgvector installation and activation
-- [x] Python AI service initialization
-- [x] FastAPI endpoints
-- [x] LangGraph installation and workflow
-- [x] LangChain Ollama integration
-- [x] Local Qwen 2.5 model integration
-- [x] AI response generation tested through FastAPI
-
-### Pending
-
-- [ ] Database schema and relationships
-- [ ] Agent-specific system prompt and instructions
-- [ ] Contextual memory implementation
-- [ ] Instagram integration validation
-- [ ] Instagram message and content analysis workflows
-- [ ] Contact information extraction
-- [ ] Personalized message generation
-- [ ] Background task scheduling
-- [ ] Delayed follow-up management
-- [ ] Official Meta API integration validation
-- [ ] Complete mobile-agent integration
-- [ ] Firebase Cloud Messaging integration
-
-## Important Notes
-
-- Instagram authentication through Chromium is currently unresolved.
-- Playwright integration is experimental and does not grant additional Instagram API permissions.
-- Official Meta API permissions and restrictions must be respected.
-- Automatic following and unfollowing are excluded.
-- Mass messaging is excluded.
-- Follow-up messages must be delayed approximately 2–4 weeks, never sent immediately or on the same day.
-- Follow-ups must comply with Instagram messaging permissions and anti-spam restrictions.
-- Browser session data inside `.auth/` must never be committed to Git.
-- Local LLM inference currently uses Qwen 2.5 (0.5B) through Ollama.
+4. **Content Publishing & AI Reasoning**:
+   - Users upload their own prepared media (`/api/media/upload` → Cloudinary) and schedule posts (`/api/agent/posts/schedule`).
+   - Caption/hashtag generation, relevance evaluation, and personalized messaging are handled via `aiService.js` (bridging to `ai-service/` FastAPI + LangGraph + Ollama).
 
 ---
 
-**Project:** InstaGPT – Instagram AI Agent  
-**Status:** Active Development
+## Getting Started
+
+### 1. Backend (`backend/`)
+```bash
+cd backend
+npm install
+npm start
+```
+Runs on `http://localhost:5000` (configure PostgreSQL, Meta OAuth, Cloudinary, and `JWT_SECRET` in `backend/.env`).
+
+### 2. AI Service (`ai-service/`)
+```bash
+cd ai-service
+pip install -r requirements.txt
+uvicorn app.main:app --reload --port 8000
+```
+Requires [Ollama](https://ollama.com/) running locally with Qwen/Llama pulled.
+
+### 3. Mobile App (`frontend/`)
+```bash
+cd frontend
+npm install
+npx expo start
+```

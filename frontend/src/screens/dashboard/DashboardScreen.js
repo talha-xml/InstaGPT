@@ -1,17 +1,35 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { View, Text, ScrollView, TouchableOpacity, SafeAreaView, Alert } from 'react-native';
 
-import { useNavigation } from '@react-navigation/native';
-
+import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import styles from './DashboardScreen.styles';
-import { checkBackend } from '../../services/api';
+import {
+  checkBackend,
+  getInstagramAccounts,
+  getCurrentUser,
+  getAgentStatus,
+  startAgent,
+  pauseAgent
+} from '../../services/api';
+import { getToken } from '../../services/authStorage';
 
 export default function DashboardScreen({ navigation: navigationProp }) {
   const navigationHook = useNavigation();
   const navigation = navigationProp || navigationHook;
 
   const [menuVisible, setMenuVisible] = useState(false);
+  const [userName, setUserName] = useState('');
   const [backendStatus, setBackendStatus] = useState('Checking...');
+
+  const [instagramAccounts, setInstagramAccounts] = useState([]);
+  const [instagramLoading, setInstagramLoading] = useState(true);
+  const [agentStatus, setAgentStatus] = useState('stopped');
+  const [agentLoading, setAgentLoading] = useState(false);
+  const [agentStats, setAgentStats] = useState({
+    publishedCount: 0,
+    interactionsCount: 0,
+    followersAnalyzedCount: 0
+  });
 
   // Check backend connection when dashboard opens
   useEffect(() => {
@@ -33,10 +51,71 @@ export default function DashboardScreen({ navigation: navigationProp }) {
 
     testBackend();
 
-    return () => {
+    const avatarInitial = userName.trim() ? userName.trim().charAt(0).toUpperCase() : 'U';
+
+  return () => {
       isMounted = false;
     };
   }, []);
+
+  useFocusEffect(
+    useCallback(() => {
+      let isActive = true;
+
+      const loadInstagramAccounts = async () => {
+        try {
+          setInstagramLoading(true);
+
+          const token = await getToken();
+
+          if (!token) {
+            throw new Error('Please log in again.');
+          }
+
+          const [data, agentData, userData] = await Promise.all([
+            getInstagramAccounts(token),
+            getAgentStatus(token).catch(() => null),
+            getCurrentUser(token).catch(() => null)
+          ]);
+
+          if (isActive) {
+            setInstagramAccounts(data.accounts || []);
+            if (userData?.user?.name) {
+              setUserName(userData.user.name);
+            }
+            if (agentData?.agent) {
+              setAgentStatus(agentData.agent.status || 'stopped');
+            }
+            if (agentData?.stats) {
+              setAgentStats(agentData.stats);
+            }
+          }
+        } catch (error) {
+          console.log('Instagram account loading error:', error.message);
+
+          if (isActive) {
+            setInstagramAccounts([]);
+          }
+        } finally {
+          if (isActive) {
+            setInstagramLoading(false);
+          }
+        }
+      };
+
+      loadInstagramAccounts();
+
+      const avatarInitial = userName.trim() ? userName.trim().charAt(0).toUpperCase() : 'U';
+
+  return () => {
+        isActive = false;
+      };
+    }, [])
+  );
+
+  const connectedAccount = instagramAccounts.find(
+    (account) => account.connectionStatus === 'connected'
+  );
 
   const showComingSoon = (feature) => {
     Alert.alert(feature, 'This feature will be connected during the next development stages.');
@@ -44,6 +123,27 @@ export default function DashboardScreen({ navigation: navigationProp }) {
 
   const connectInstagram = () => {
     navigation.navigate('ConnectInstagram');
+  };
+
+  const handleToggleAgent = async () => {
+    try {
+      setAgentLoading(true);
+      const token = await getToken();
+      if (!token) {
+        throw new Error('Please log in again.');
+      }
+
+      const result =
+        agentStatus === 'active' ? await pauseAgent(token) : await startAgent(token);
+
+      if (result?.agent?.status) {
+        setAgentStatus(result.agent.status);
+      }
+    } catch (error) {
+      Alert.alert('Agent Error', error.message);
+    } finally {
+      setAgentLoading(false);
+    }
   };
 
   const managementItems = [
@@ -73,6 +173,8 @@ export default function DashboardScreen({ navigation: navigationProp }) {
     }
   ];
 
+  const avatarInitial = userName.trim() ? userName.trim().charAt(0).toUpperCase() : 'U';
+
   return (
     <SafeAreaView style={styles.container}>
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>
@@ -88,11 +190,22 @@ export default function DashboardScreen({ navigation: navigationProp }) {
               style={styles.profileButton}
               onPress={() => setMenuVisible(!menuVisible)}
             >
-              <Text style={styles.profileInitial}>U</Text>
+              <Text style={styles.profileInitial}>{avatarInitial}</Text>
             </TouchableOpacity>
 
             {menuVisible && (
               <View style={styles.dropdownMenu}>
+                {!!userName && (
+                  <>
+                    <View style={styles.dropdownUserHeader}>
+                      <Text style={styles.dropdownUserName} numberOfLines={1}>
+                        {userName}
+                      </Text>
+                    </View>
+                    <View style={styles.dropdownDivider} />
+                  </>
+                )}
+
                 <TouchableOpacity
                   style={styles.dropdownItem}
                   onPress={() => {
@@ -143,17 +256,33 @@ export default function DashboardScreen({ navigation: navigationProp }) {
           <View style={styles.cardHeader}>
             <Text style={styles.cardTitle}>Instagram Account</Text>
 
-            <View style={styles.statusBadge}>
-              <Text style={styles.statusText}>Not Connected</Text>
+            <View style={[styles.statusBadge, connectedAccount && styles.connectedBadge]}>
+              <Text style={[styles.statusText, connectedAccount && styles.connectedText]}>
+                {instagramLoading
+                  ? 'Checking...'
+                  : connectedAccount
+                  ? 'Connected'
+                  : 'Not Connected'}
+              </Text>
             </View>
           </View>
 
           <Text style={styles.cardDescription}>
-            Connect your Instagram Professional account to get started.
+            {instagramLoading
+              ? 'Checking your Instagram account connection...'
+              : connectedAccount
+              ? `@${connectedAccount.username} is connected to InstaGPT.`
+              : 'Connect your Instagram Professional account to get started.'}
           </Text>
 
-          <TouchableOpacity style={styles.primaryButton} onPress={connectInstagram}>
-            <Text style={styles.primaryButtonText}>Connect Instagram</Text>
+          <TouchableOpacity
+            style={styles.primaryButton}
+            onPress={connectInstagram}
+            disabled={instagramLoading}
+          >
+            <Text style={styles.primaryButtonText}>
+              {connectedAccount ? 'Manage Instagram' : 'Connect Instagram'}
+            </Text>
           </TouchableOpacity>
         </View>
 
@@ -162,17 +291,49 @@ export default function DashboardScreen({ navigation: navigationProp }) {
           <View style={styles.cardHeader}>
             <Text style={styles.cardTitle}>AI Agent Status</Text>
 
-            <View style={styles.pausedBadge}>
-              <Text style={styles.pausedText}>Paused</Text>
+            <View
+              style={[
+                styles.pausedBadge,
+                agentStatus === 'active' && styles.connectedBadge
+              ]}
+            >
+              <Text
+                style={[
+                  styles.pausedText,
+                  agentStatus === 'active' && styles.connectedText
+                ]}
+              >
+                {agentStatus === 'active'
+                  ? 'Active'
+                  : agentStatus === 'paused'
+                  ? 'Paused'
+                  : 'Stopped'}
+              </Text>
             </View>
           </View>
 
           <Text style={styles.cardDescription}>
-            Your agent is currently inactive. Connect Instagram before activating it.
+            {!connectedAccount
+              ? 'Your agent is currently inactive. Connect Instagram before activating it.'
+              : agentStatus === 'active'
+              ? 'Your agent is active and managing scheduled posts & human-like interactions.'
+              : 'Your Instagram account is connected. Activate the agent to start.'}
           </Text>
 
-          <TouchableOpacity style={styles.disabledButton} disabled={true}>
-            <Text style={styles.disabledButtonText}>Activate Agent</Text>
+          <TouchableOpacity
+            style={connectedAccount ? styles.primaryButton : styles.disabledButton}
+            onPress={handleToggleAgent}
+            disabled={!connectedAccount || agentLoading}
+          >
+            <Text style={connectedAccount ? styles.primaryButtonText : styles.disabledButtonText}>
+              {agentLoading
+                ? 'Updating...'
+                : agentStatus === 'active'
+                ? 'Pause Agent'
+                : agentStatus === 'paused'
+                ? 'Resume Agent'
+                : 'Activate Agent'}
+            </Text>
           </TouchableOpacity>
         </View>
 
@@ -181,7 +342,7 @@ export default function DashboardScreen({ navigation: navigationProp }) {
 
         <View style={styles.statsContainer}>
           <View style={styles.statCard}>
-            <Text style={[styles.statNumber, styles.purpleText]}>0</Text>
+            <Text style={[styles.statNumber, styles.purpleText]}>{agentStats.publishedCount}</Text>
             <Text style={styles.statLabel}>Published</Text>
           </View>
 

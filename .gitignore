@@ -21,6 +21,7 @@ __pycache__/
 .env.*
 !.env.example
 .env*.local
+/backend/.env
 # Logs
 logs/
 *.log
@@ -30,6 +31,9 @@ yarn-error.log*
 
 # Instagram browser sessions
 /backend/.auth/
+
+# Uploaded media
+/backend/uploads/
 
 # Environment variables
 .env

@@ -94,9 +94,34 @@ const findAccountByUserIdAndAccountId = async (userId, accountId) => {
   return result.rows[0] || null;
 };
 
+const disconnectAccountsByUserId = async (userId, accountId = null) => {
+  if (accountId) {
+    const result = await pool.query(
+      `UPDATE instagram_accounts
+       SET connection_status = 'disconnected',
+           access_token_encrypted = ''
+       WHERE user_id = $1 AND id = $2
+       RETURNING id, user_id, instagram_user_id, username, connection_status`,
+      [userId, accountId]
+    );
+    return result.rows;
+  }
+
+  const result = await pool.query(
+    `UPDATE instagram_accounts
+     SET connection_status = 'disconnected',
+         access_token_encrypted = ''
+     WHERE user_id = $1 AND connection_status = 'connected'
+     RETURNING id, user_id, instagram_user_id, username, connection_status`,
+    [userId]
+  );
+  return result.rows;
+};
+
 module.exports = {
   createInstagramAccount,
   findAccountsByUserId,
   findAccountById,
-  findAccountByUserIdAndAccountId
+  findAccountByUserIdAndAccountId,
+  disconnectAccountsByUserId
 };

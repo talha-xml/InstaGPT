@@ -15,10 +15,16 @@ require('dotenv').config();
 const pool = require('./src/config/database');
 const authRoutes = require('./src/routes/authRoutes');
 const instagramOAuthRoutes = require('./src/routes/instagramOAuthRoutes');
+const agentRoutes = require('./src/routes/agentRoutes');
+const initAgentTables = require('./src/config/initAgentTables');
+const { startAgentScheduler } = require('./src/services/agentScheduler');
 const authMiddleware = require('./src/middleware/authMiddleware');
 const {
-  findAccountByUserIdAndAccountId
+  findAccountByUserIdAndAccountId,
+  findAccountsByUserId,
+  disconnectAccountsByUserId
 } = require('./src/repositories/instagramAccountRepository');
+const { updateAgentStatus, createNotification } = require('./src/repositories/agentRepository');
 
 const { decryptToken } = require('./src/utils/tokenEncryption');
 
@@ -52,8 +58,35 @@ app.use('/api/auth', authRoutes);
 // Instagram OAuth routes
 app.use('/api/instagram/oauth', instagramOAuthRoutes);
 
+// AI Agent routes
+app.use('/api/agent', agentRoutes);
+
 // Protect Instagram and media endpoints
 app.use('/api/instagram', authMiddleware);
+// Get connected Instagram accounts for the logged-in user
+app.get('/api/instagram/accounts', async (req, res) => {
+  try {
+    const accounts = await findAccountsByUserId(req.user.id);
+
+    res.json({
+      status: 'success',
+      accounts: accounts.map((account) => ({
+        id: account.id,
+        instagramUserId: account.instagram_user_id,
+        username: account.username,
+        accountType: account.account_type,
+        connectionStatus: account.connection_status,
+        tokenExpiresAt: account.token_expires_at
+      }))
+    });
+  } catch (error) {
+    res.status(500).json({
+      status: 'error',
+      message: 'Unable to retrieve Instagram accounts.'
+    });
+  }
+});
+
 app.use('/api/media', authMiddleware);
 
 // Test route
@@ -98,6 +131,30 @@ app.post('/api/instagram/browser/close', async (req, res) => {
     res.json(result);
   } catch (error) {
     res.status(500).json({ error: error.message });
+  }
+});
+
+// Disconnect Instagram Account & stop agent
+app.post('/api/instagram/disconnect', async (req, res) => {
+  try {
+    const { accountId } = req.body || {};
+    const disconnected = await disconnectAccountsByUserId(req.user.id, accountId || null);
+
+    await updateAgentStatus(req.user.id, 'stopped');
+    await createNotification(
+      req.user.id,
+      'Instagram Disconnected',
+      'Instagram account disconnected and agent operations stopped.',
+      'info'
+    );
+
+    res.json({
+      status: 'success',
+      message: 'Instagram account disconnected.',
+      disconnectedCount: disconnected.length
+    });
+  } catch (error) {
+    res.status(500).json({ status: 'error', message: error.message });
   }
 });
 
@@ -291,6 +348,14 @@ app.post('/api/media/upload', (req, res) => {
 // Server
 const PORT = process.env.PORT || 5000;
 
-app.listen(PORT, () => {
-  console.log(`InstaGPT server running on port ${PORT}`);
-});
+initAgentTables()
+  .then(() => {
+    app.listen(PORT, () => {
+      console.log(`InstaGPT server running on port ${PORT}`);
+      startAgentScheduler();
+    });
+  })
+  .catch((error) => {
+    console.error('Failed to initialize agent tables:', error);
+    process.exit(1);
+  });

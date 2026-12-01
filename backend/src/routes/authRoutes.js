@@ -1,5 +1,6 @@
 const express = require('express');
 const router = express.Router();
+
 const { registerUser, loginUser } = require('../services/authService');
 const authMiddleware = require('../middleware/authMiddleware');
 const { findUserById } = require('../repositories/userRepository');
@@ -7,47 +8,63 @@ const { findUserById } = require('../repositories/userRepository');
 // Register
 router.post('/register', async (req, res) => {
   try {
-    const { email, password } = req.body;
+    const { name, email, password } = req.body;
 
-    if (!email || !password) {
+    if (
+      typeof name !== 'string' ||
+      !name.trim() ||
+      typeof email !== 'string' ||
+      !email.trim() ||
+      typeof password !== 'string' ||
+      !password
+    ) {
       return res.status(400).json({
         status: 'error',
-        message: 'Email and password are required.'
+        message: 'Name, email and password are required.'
       });
     }
 
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    if (name.trim().length > 100) {
+      return res.status(400).json({
+        status: 'error',
+        message: 'Name cannot exceed 100 characters.'
+      });
+    }
+
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
       return res.status(400).json({
         status: 'error',
         message: 'Please provide a valid email.'
       });
     }
 
-    if (typeof password !== 'string' || password.length < 8) {
+    if (password.length < 8) {
       return res.status(400).json({
         status: 'error',
         message: 'Password must contain at least 8 characters.'
       });
     }
 
-    const user = await registerUser(email, password);
+    const result = await registerUser(name, email, password);
 
-    res.status(201).json({
+    return res.status(201).json({
       status: 'success',
       message: 'Registration successful.',
-      user
+      ...result
     });
   } catch (error) {
-    if (error.code === '23505') {
+    if (error.code === '23505' || error.message === 'Email is already registered.') {
       return res.status(409).json({
         status: 'error',
         message: 'Email is already registered.'
       });
     }
 
-    res.status(500).json({
+    console.error('Registration error:', error.message);
+
+    return res.status(500).json({
       status: 'error',
-      message: error.message
+      message: 'Unable to complete registration.'
     });
   }
 });
@@ -57,7 +74,7 @@ router.post('/login', async (req, res) => {
   try {
     const { email, password } = req.body;
 
-    if (!email || !password) {
+    if (typeof email !== 'string' || !email.trim() || typeof password !== 'string' || !password) {
       return res.status(400).json({
         status: 'error',
         message: 'Email and password are required.'
@@ -66,15 +83,24 @@ router.post('/login', async (req, res) => {
 
     const result = await loginUser(email, password);
 
-    res.json({
+    return res.json({
       status: 'success',
       message: 'Login successful.',
       ...result
     });
   } catch (error) {
-    res.status(401).json({
+    if (error.message === 'Invalid email or password.') {
+      return res.status(401).json({
+        status: 'error',
+        message: error.message
+      });
+    }
+
+    console.error('Login error:', error.message);
+
+    return res.status(500).json({
       status: 'error',
-      message: error.message
+      message: 'Unable to complete login.'
     });
   }
 });
@@ -91,12 +117,14 @@ router.get('/me', authMiddleware, async (req, res) => {
       });
     }
 
-    res.json({
+    return res.json({
       status: 'success',
       user
     });
   } catch (error) {
-    res.status(500).json({
+    console.error('Get user error:', error.message);
+
+    return res.status(500).json({
       status: 'error',
       message: 'Unable to retrieve user.'
     });

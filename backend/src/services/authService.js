@@ -3,8 +3,18 @@ const jwt = require('jsonwebtoken');
 
 const { createUser, findUserByEmail } = require('../repositories/userRepository');
 
+// Generate an application authentication token
+const generateToken = (userId) => {
+  if (!process.env.JWT_SECRET) {
+    throw new Error('JWT_SECRET is not configured.');
+  }
+
+  return jwt.sign({ sub: userId.toString() }, process.env.JWT_SECRET, { expiresIn: '7d' });
+};
+
 // Register a new application user
-const registerUser = async (email, password) => {
+const registerUser = async (name, email, password) => {
+  const normalizedName = name.trim();
   const normalizedEmail = email.trim().toLowerCase();
 
   const existingUser = await findUserByEmail(normalizedEmail);
@@ -15,9 +25,18 @@ const registerUser = async (email, password) => {
 
   const passwordHash = await bcrypt.hash(password, 12);
 
-  const user = await createUser(normalizedEmail, passwordHash);
+  const user = await createUser(normalizedName, normalizedEmail, passwordHash);
 
-  return user;
+  const token = generateToken(user.id);
+
+  return {
+    user: {
+      id: user.id,
+      name: user.name,
+      email: user.email
+    },
+    token
+  };
 };
 
 // Authenticate an existing user
@@ -36,15 +55,12 @@ const loginUser = async (email, password) => {
     throw new Error('Invalid email or password.');
   }
 
-  if (!process.env.JWT_SECRET) {
-    throw new Error('JWT_SECRET is not configured.');
-  }
-
-  const token = jwt.sign({ sub: user.id.toString() }, process.env.JWT_SECRET, { expiresIn: '7d' });
+  const token = generateToken(user.id);
 
   return {
     user: {
       id: user.id,
+      name: user.name,
       email: user.email
     },
     token

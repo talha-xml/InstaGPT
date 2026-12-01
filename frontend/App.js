@@ -12,6 +12,8 @@ import ConnectInstagramScreen from './src/screens/instagram/ConnectInstagramScre
 import { getCurrentUser } from './src/services/api';
 import { getToken, removeToken } from './src/services/authStorage';
 
+import CreatePostScreen from './src/screens/publishing/CreatePostScreen';
+
 const Stack = createNativeStackNavigator();
 
 export default function App() {
@@ -55,6 +57,7 @@ export default function App() {
         <Stack.Screen name="Login" component={LoginScreen} />
         <Stack.Screen name="Register" component={RegisterScreen} />
         <Stack.Screen name="Dashboard" component={DashboardScreen} />
+        <Stack.Screen name="CreatePost" component={CreatePostScreen} />
         <Stack.Screen name="ConnectInstagram" component={ConnectInstagramScreen} />
       </Stack.Navigator>
     </NavigationContainer>

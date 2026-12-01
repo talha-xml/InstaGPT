@@ -8,6 +8,7 @@ import {
   Platform,
   ScrollView
 } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 
 import styles from './LoginScreen.styles';
 import { loginUser } from '../../../services/api';
@@ -16,6 +17,7 @@ import { saveToken } from '../../../services/authStorage';
 export default function LoginScreen({ navigation }) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
 
@@ -29,13 +31,9 @@ export default function LoginScreen({ navigation }) {
       setError('');
       setLoading(true);
 
-      // Authenticate with backend
       const result = await loginUser(email, password);
-
-      // Save JWT securely
       await saveToken(result.token);
 
-      // Navigate to Dashboard
       navigation.reset({
         index: 0,
         routes: [{ name: 'Dashboard' }]
@@ -50,7 +48,7 @@ export default function LoginScreen({ navigation }) {
   return (
     <KeyboardAvoidingView
       style={styles.container}
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
     >
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         <View style={styles.header}>
@@ -72,14 +70,28 @@ export default function LoginScreen({ navigation }) {
           />
 
           <Text style={styles.label}>Password</Text>
-          <TextInput
-            style={styles.input}
-            placeholder="Enter your password"
-            placeholderTextColor="#999"
-            value={password}
-            onChangeText={setPassword}
-            secureTextEntry
-          />
+          <View style={styles.passwordContainer}>
+            <TextInput
+              style={styles.passwordInput}
+              placeholder="Enter your password"
+              placeholderTextColor="#999"
+              value={password}
+              onChangeText={setPassword}
+              secureTextEntry={!showPassword}
+            />
+
+            <TouchableOpacity
+              style={styles.eyeButton}
+              onPress={() => setShowPassword(!showPassword)}
+              accessibilityLabel={showPassword ? 'Hide password' : 'Show password'}
+            >
+              <Ionicons
+                name={showPassword ? 'eye-off-outline' : 'eye-outline'}
+                size={21}
+                color="#786A80"
+              />
+            </TouchableOpacity>
+          </View>
 
           {!!error && <Text style={styles.error}>{error}</Text>}
 

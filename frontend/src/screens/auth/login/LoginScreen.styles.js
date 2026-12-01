@@ -97,6 +97,31 @@ const styles = StyleSheet.create({
     fontSize: 14,
     color: '#C13584',
     fontWeight: 'bold'
+  },
+
+  passwordContainer: {
+    height: 52,
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#DCCBE5',
+    borderRadius: 12
+  },
+
+  passwordInput: {
+    flex: 1,
+    height: '100%',
+    paddingHorizontal: 15,
+    fontSize: 14,
+    color: '#24112F'
+  },
+
+  eyeButton: {
+    height: '100%',
+    paddingHorizontal: 15,
+    justifyContent: 'center',
+    alignItems: 'center'
   }
 });
 

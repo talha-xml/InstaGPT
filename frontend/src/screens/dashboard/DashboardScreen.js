@@ -53,7 +53,7 @@ export default function DashboardScreen({ navigation: navigationProp }) {
 
     const avatarInitial = userName.trim() ? userName.trim().charAt(0).toUpperCase() : 'U';
 
-  return () => {
+    return () => {
       isMounted = false;
     };
   }, []);
@@ -107,7 +107,7 @@ export default function DashboardScreen({ navigation: navigationProp }) {
 
       const avatarInitial = userName.trim() ? userName.trim().charAt(0).toUpperCase() : 'U';
 
-  return () => {
+      return () => {
         isActive = false;
       };
     }, [])
@@ -133,8 +133,7 @@ export default function DashboardScreen({ navigation: navigationProp }) {
         throw new Error('Please log in again.');
       }
 
-      const result =
-        agentStatus === 'active' ? await pauseAgent(token) : await startAgent(token);
+      const result = agentStatus === 'active' ? await pauseAgent(token) : await startAgent(token);
 
       if (result?.agent?.status) {
         setAgentStatus(result.agent.status);
@@ -148,8 +147,8 @@ export default function DashboardScreen({ navigation: navigationProp }) {
 
   const managementItems = [
     {
-      title: 'Content Publishing',
-      description: 'Create and schedule posts'
+      title: 'Create Post',
+      description: 'Chat with AI to prepare and publish posts'
     },
     {
       title: 'Audience Analysis',
@@ -291,18 +290,8 @@ export default function DashboardScreen({ navigation: navigationProp }) {
           <View style={styles.cardHeader}>
             <Text style={styles.cardTitle}>AI Agent Status</Text>
 
-            <View
-              style={[
-                styles.pausedBadge,
-                agentStatus === 'active' && styles.connectedBadge
-              ]}
-            >
-              <Text
-                style={[
-                  styles.pausedText,
-                  agentStatus === 'active' && styles.connectedText
-                ]}
-              >
+            <View style={[styles.pausedBadge, agentStatus === 'active' && styles.connectedBadge]}>
+              <Text style={[styles.pausedText, agentStatus === 'active' && styles.connectedText]}>
                 {agentStatus === 'active'
                   ? 'Active'
                   : agentStatus === 'paused'
@@ -365,11 +354,16 @@ export default function DashboardScreen({ navigation: navigationProp }) {
             <TouchableOpacity
               key={index}
               style={styles.managementCard}
-              onPress={() => showComingSoon(item.title)}
+              onPress={() => {
+                if (item.title === 'Create Post') {
+                  navigation.navigate('CreatePost');
+                } else {
+                  showComingSoon(item.title);
+                }
+              }}
               activeOpacity={0.7}
             >
               <Text style={styles.managementTitle}>{item.title}</Text>
-
               <Text style={styles.managementDescription}>{item.description}</Text>
             </TouchableOpacity>
           ))}

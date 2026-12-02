@@ -20,7 +20,7 @@ const API_BASE_URL = getApiBaseUrl();
 const REQUEST_TIMEOUT_MS = 10000;
 
 // Reusable API request handler
-async function apiRequest(endpoint, options = {}, token = null) {
+async function apiRequest(endpoint, options = {}, token = null, timeoutMs = REQUEST_TIMEOUT_MS) {
   const headers = {
     'Content-Type': 'application/json',
     ...options.headers
@@ -31,7 +31,7 @@ async function apiRequest(endpoint, options = {}, token = null) {
   }
 
   const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+  const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
 
   try {
     const response = await fetch(`${API_BASE_URL}${endpoint}`, {
@@ -213,30 +213,33 @@ export async function generateCaption(token, topic, tone = 'friendly and authent
       method: 'POST',
       body: JSON.stringify({ topic, tone })
     },
-    token
+    token,
+    60000
   );
 }
 
-// Create Instagram media container
-export async function createInstagramMediaContainer(token, accountId, imageUrl, caption) {
+// Create Instagram media container (Single Image/Video, Reel, or Carousel)
+export async function createInstagramMediaContainer(token, accountId, payload) {
   return apiRequest(
     '/api/instagram/media/container',
     {
       method: 'POST',
-      body: JSON.stringify({ accountId, imageUrl, caption })
+      body: JSON.stringify({ accountId, ...payload })
     },
-    token
+    token,
+    90000
   );
 }
 
 // Publish Instagram media container
-export async function publishInstagramMedia(token, accountId, containerId) {
+export async function publishInstagramMedia(token, accountId, containerId, options = {}) {
   return apiRequest(
     '/api/instagram/media/publish',
     {
       method: 'POST',
-      body: JSON.stringify({ accountId, containerId })
+      body: JSON.stringify({ accountId, containerId, ...options })
     },
-    token
+    token,
+    90000
   );
 }

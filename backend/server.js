@@ -3,12 +3,15 @@ const {
   getInstagramProfile,
   getInstagramMedia,
   createInstagramMedia,
+  createInstagramCarousel,
+  waitForMediaContainer,
   getInstagramMediaStatus,
   publishInstagramMedia
 } = require('./src/services/instagramApi');
 const express = require('express');
 const cors = require('cors');
 const uploadToCloudinary = require('./src/services/cloudinary');
+const { deleteFromCloudinary } = require('./src/services/cloudinary');
 const upload = require('./src/services/mediaUpload');
 const fs = require('fs/promises');
 require('dotenv').config();
@@ -215,25 +218,44 @@ app.get('/api/instagram/media', async (req, res) => {
   }
 });
 
-// Create Instagram Media Container
+// Create Instagram Media Container (Single Image, Video Post, Reel, or Carousel)
 app.post('/api/instagram/media/container', async (req, res) => {
   try {
-    const { imageUrl, caption } = req.body;
+    const { imageUrl, mediaUrl, mediaType = 'image', postType = 'POST', items, caption } = req.body;
+    const targetUrl = mediaUrl || imageUrl;
 
-    if (!imageUrl || !caption) {
+    if (!caption) {
       return res.status(400).json({
         status: 'error',
-        message: 'Image URL and caption are required.'
+        message: 'Caption is required.'
       });
     }
 
     const { instagramAccountId, accessToken } = await getUserInstagramAccount(req);
-    const container = await createInstagramMedia(
-      instagramAccountId,
-      accessToken,
-      imageUrl,
-      caption
-    );
+
+    let container;
+    if (Array.isArray(items) && items.length > 1) {
+      if (postType === 'REEL') {
+        return res.status(400).json({
+          status: 'error',
+          message: 'Reels only support a single video.'
+        });
+      }
+      container = await createInstagramCarousel(instagramAccountId, accessToken, items, caption);
+    } else {
+      if (!targetUrl) {
+        return res.status(400).json({
+          status: 'error',
+          message: 'Media URL is required.'
+        });
+      }
+      container = await createInstagramMedia(instagramAccountId, accessToken, {
+        mediaUrl: targetUrl,
+        mediaType,
+        postType,
+        caption
+      });
+    }
 
     res.status(201).json({
       status: 'success',
@@ -279,7 +301,7 @@ app.get('/api/instagram/media/container/:containerId', async (req, res) => {
 // Publish Instagram Media
 app.post('/api/instagram/media/publish', async (req, res) => {
   try {
-    const { containerId } = req.body;
+    const { containerId, publicId, mediaType, postType, publicIds } = req.body;
 
     if (!containerId) {
       return res.status(400).json({
@@ -289,7 +311,33 @@ app.post('/api/instagram/media/publish', async (req, res) => {
     }
 
     const { instagramAccountId, accessToken } = await getUserInstagramAccount(req);
+
+    if (mediaType === 'video' || postType === 'REEL' || postType === 'CAROUSEL') {
+      await waitForMediaContainer(containerId, accessToken);
+    }
+
     const result = await publishInstagramMedia(instagramAccountId, accessToken, containerId);
+
+    // Clean up temporary Cloudinary assets only after Instagram publish succeeds
+    const assetsToDelete = Array.isArray(publicIds)
+      ? publicIds
+      : publicId
+      ? [{ publicId, mediaType: mediaType || 'image' }]
+      : [];
+
+    for (const asset of assetsToDelete) {
+      if (asset?.publicId) {
+        try {
+          const cleanupResult = await deleteFromCloudinary(
+            asset.publicId,
+            asset.mediaType || 'image'
+          );
+          console.log('Cloudinary cleanup:', cleanupResult?.result || cleanupResult);
+        } catch (err) {
+          console.warn('Cloudinary cleanup warning:', err.message);
+        }
+      }
+    }
     res.json({
       status: 'success',
       message: 'Instagram post published successfully!',
@@ -335,9 +383,15 @@ app.post('/api/media/upload', (req, res) => {
       });
     } catch (error) {
       console.error('Cloudinary upload error:', error);
-      res.status(500).json({
+      const isQuotaError =
+        error.http_code === 402 ||
+        /quota|storage|limit|exceeded/i.test(error.message || '');
+
+      res.status(isQuotaError ? 507 : 500).json({
         status: 'error',
-        message: 'Media upload failed.',
+        message: isQuotaError
+          ? 'Cloudinary storage is full or quota exceeded.'
+          : 'Media upload failed.',
         details: error.message || 'Unknown upload error'
       });
     } finally {

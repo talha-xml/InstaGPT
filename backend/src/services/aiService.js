@@ -1,7 +1,7 @@
 const AGENT_SERVICE_URL = process.env.AGENT_SERVICE_URL || ''; // Python FastAPI + LangGraph service
 const LLM_API_KEY = process.env.LLM_API_KEY || 'ollama';
 const LLM_BASE_URL = process.env.LLM_BASE_URL || 'http://localhost:11434/v1';
-const LLM_MODEL = process.env.LLM_MODEL || 'qwen2.5:latest';
+const LLM_MODEL = process.env.LLM_MODEL || 'qwen2.5:0.5b';
 
 async function callPythonAgent(endpoint, payload) {
   if (!AGENT_SERVICE_URL) return null;
@@ -84,7 +84,9 @@ async function evaluateContentRelevance(postContext, preferences = {}) {
 
   const result = await callLLM(
     'You evaluate whether an Instagram post is relevant to the user niches and write a short, genuine, non-spammy comment if appropriate. Return JSON: { "shouldInteract": boolean, "action": "like" | "comment" | "skip", "relevanceScore": number (0-1), "commentText": string|null, "reason": string }.',
-    `Post: ${JSON.stringify(postContext)}\nUser Niches: ${JSON.stringify(preferences.targetNiches || [])}\nTone: ${preferences.tone || 'friendly'}`
+    `Post: ${JSON.stringify(postContext)}\nUser Niches: ${JSON.stringify(
+      preferences.targetNiches || []
+    )}\nTone: ${preferences.tone || 'friendly'}`
   );
 
   if (result) {
@@ -111,7 +113,9 @@ async function draftPersonalizedMessage(followerProfile, preferences = {}, isFol
 
   const result = await callLLM(
     `You are an Instagram assistant. ${instruction}`,
-    `Profile: ${JSON.stringify(followerProfile)}\nTone: ${preferences.tone || 'friendly and authentic'}`
+    `Profile: ${JSON.stringify(followerProfile)}\nTone: ${
+      preferences.tone || 'friendly and authentic'
+    }`
   );
 
   return result || `Hi @${followerProfile.username}, thanks for connecting!`;
@@ -122,4 +126,3 @@ module.exports = {
   evaluateContentRelevance,
   draftPersonalizedMessage
 };
-

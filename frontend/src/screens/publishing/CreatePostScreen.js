@@ -7,7 +7,9 @@ import {
   Image,
   ScrollView,
   Alert,
-  ActivityIndicator
+  ActivityIndicator,
+  Modal,
+  Pressable
 } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import styles from './CreatePostScreen.styles';
@@ -19,31 +21,59 @@ import {
   createInstagramMediaContainer,
   publishInstagramMedia
 } from '../../services/api';
+import { Ionicons } from '@expo/vector-icons';
+
+const MAX_CAROUSEL_ITEMS = 10;
 
 export default function CreatePostScreen({ navigation }) {
-  const [media, setMedia] = useState(null);
+  const [mediaList, setMediaList] = useState([]);
+  const [postType, setPostType] = useState('POST'); // 'POST' | 'REEL'
   const [message, setMessage] = useState('');
   const [loading, setLoading] = useState(false);
   const [statusText, setStatusText] = useState('');
   const [reviewData, setReviewData] = useState(null);
   const [connectedAccount, setConnectedAccount] = useState(null);
 
-  const pickMedia = async () => {
+  const pickPostMedia = async () => {
     const result = await ImagePicker.launchImageLibraryAsync({
       mediaTypes: ['images', 'videos'],
+      allowsMultipleSelection: true,
+      selectionLimit: MAX_CAROUSEL_ITEMS,
+      quality: 1
+    });
+
+    if (!result.canceled && result.assets?.length) {
+      setPostType('POST');
+      setMediaList(result.assets.slice(0, MAX_CAROUSEL_ITEMS));
+      setReviewData(null);
+    }
+  };
+
+  const pickReelMedia = async () => {
+    const result = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ['videos'],
       allowsMultipleSelection: false,
       quality: 1
     });
 
-    if (!result.canceled) {
-      setMedia(result.assets[0]);
+    if (!result.canceled && result.assets?.length) {
+      setPostType('REEL');
+      setMediaList([result.assets[0]]);
+      setReviewData(null);
+    }
+  };
+
+  const removeMediaItem = (index) => {
+    const updated = mediaList.filter((_, i) => i !== index);
+    setMediaList(updated);
+    if (updated.length === 0) {
       setReviewData(null);
     }
   };
 
   const handlePreparePost = async () => {
-    if (!media) {
-      Alert.alert('Media required', 'Please select an image or video first.');
+    if (mediaList.length === 0) {
+      Alert.alert('Media required', 'Please select Posts (photo/video) or a Reel first.');
       return;
     }
 
@@ -67,7 +97,9 @@ export default function CreatePostScreen({ navigation }) {
         setStatusText('Generating caption & hashtags with AI...');
         const generated = await generateCaption(
           token,
-          'Engaging Instagram post for my audience'
+          postType === 'REEL'
+            ? 'Engaging Instagram Reel for my audience'
+            : 'Engaging Instagram post for my audience'
         );
         finalCaption = generated.hashtags
           ? `${generated.caption}\n\n${generated.hashtags}`
@@ -110,37 +142,76 @@ export default function CreatePostScreen({ navigation }) {
         throw new Error('Please log in again.');
       }
 
-      setStatusText('Uploading media to cloud...');
-      const uploadRes = await uploadMedia(token, media);
-      if (!uploadRes?.mediaUrl) {
-        throw new Error('Media upload succeeded but no media URL was returned.');
+      const uploadedItems = [];
+      for (let i = 0; i < mediaList.length; i++) {
+        setStatusText(`Uploading media ${i + 1} of ${mediaList.length} to cloud...`);
+        const uploadRes = await uploadMedia(token, mediaList[i]);
+        if (!uploadRes?.mediaUrl) {
+          throw new Error('Media upload succeeded but no media URL was returned.');
+        }
+        uploadedItems.push({
+          mediaUrl: uploadRes.mediaUrl,
+          mediaType: uploadRes.mediaType || (mediaList[i].type === 'video' ? 'video' : 'image'),
+          publicId: uploadRes.publicId
+        });
       }
 
       setStatusText('Creating Instagram media container...');
+      const isCarousel = postType === 'POST' && uploadedItems.length > 1;
+      const containerPayload = isCarousel
+        ? {
+            postType: 'CAROUSEL',
+            items: uploadedItems,
+            caption: reviewData.caption.trim()
+          }
+        : {
+            mediaUrl: uploadedItems[0].mediaUrl,
+            mediaType: uploadedItems[0].mediaType,
+            postType,
+            caption: reviewData.caption.trim()
+          };
+
       const containerRes = await createInstagramMediaContainer(
         token,
         connectedAccount.id,
-        uploadRes.mediaUrl,
-        reviewData.caption.trim()
+        containerPayload
       );
       if (!containerRes?.containerId) {
         throw new Error('Instagram container was not created.');
       }
 
-      setStatusText('Publishing to Instagram...');
-      await publishInstagramMedia(token, connectedAccount.id, containerRes.containerId);
+      setStatusText(
+        postType === 'REEL' || uploadedItems.some((item) => item.mediaType === 'video')
+          ? 'Processing & publishing to Instagram (videos may take a moment)...'
+          : 'Publishing to Instagram...'
+      );
 
-      Alert.alert('Published!', 'Your post has been published to Instagram.', [
-        {
-          text: 'OK',
-          onPress: () => {
-            setMedia(null);
-            setMessage('');
-            setReviewData(null);
-            navigation.goBack();
+      await publishInstagramMedia(token, connectedAccount.id, containerRes.containerId, {
+        postType: isCarousel ? 'CAROUSEL' : postType,
+        mediaType: uploadedItems[0].mediaType,
+        publicIds: uploadedItems.map((item) => ({
+          publicId: item.publicId,
+          mediaType: item.mediaType
+        }))
+      });
+
+      Alert.alert(
+        'Published!',
+        `Your ${
+          postType === 'REEL' ? 'Reel' : isCarousel ? 'Carousel post' : 'post'
+        } has been published to Instagram.`,
+        [
+          {
+            text: 'OK',
+            onPress: () => {
+              setMediaList([]);
+              setMessage('');
+              setReviewData(null);
+              navigation.goBack();
+            }
           }
-        }
-      ]);
+        ]
+      );
     } catch (error) {
       Alert.alert('Publish Error', error.message);
     } finally {
@@ -164,80 +235,160 @@ export default function CreatePostScreen({ navigation }) {
         <View style={styles.agentMessage}>
           <Text style={styles.agentLabel}>InstaGPT</Text>
           <Text style={styles.messageText}>
-            Select a photo or video and enter a caption (or leave it blank and I will generate one
-            for you). You will verify all details before posting.
+            Choose <Text style={{ fontWeight: 'bold' }}>Posts</Text> or{' '}
+            <Text style={{ fontWeight: 'bold' }}>Reel.</Text> Leave caption blank if you want AI to
+            generate then verify before posting.
           </Text>
         </View>
 
-        {media && (
+        {mediaList.length > 0 && (
           <View style={styles.mediaContainer}>
-            {media.type === 'video' ? (
-              <Text style={styles.mediaName}>
-                Video selected: {media.fileName || 'Selected video'}
-              </Text>
-            ) : (
-              <Image source={{ uri: media.uri }} style={styles.preview} />
-            )}
-
-            {!reviewData && (
-              <TouchableOpacity onPress={() => setMedia(null)} disabled={loading}>
-                <Text style={styles.removeMedia}>Remove media</Text>
-              </TouchableOpacity>
-            )}
-          </View>
-        )}
-
-        {reviewData && (
-          <View style={styles.agentMessage}>
-            <Text style={styles.agentLabel}>Verify Post Details</Text>
-            <Text style={styles.messageText}>
-              Account:{' '}
-              {connectedAccount
-                ? `@${connectedAccount.username || connectedAccount.instagramUserId}`
-                : 'Not connected'}
+            <Text style={styles.agentLabel}>
+              {postType === 'REEL'
+                ? 'Selected Reel (1 video)'
+                : `Selected Post (${mediaList.length}/${MAX_CAROUSEL_ITEMS} items)`}
             </Text>
-            <Text style={[styles.agentLabel, { marginTop: 10 }]}>Final Caption</Text>
-            <TextInput
-              style={[styles.input, { marginTop: 6 }]}
-              value={reviewData.caption}
-              onChangeText={(text) => setReviewData({ ...reviewData, caption: text })}
-              multiline
-              editable={!loading}
-            />
 
-            <View style={{ flexDirection: 'row', gap: 10, marginTop: 12 }}>
-              <TouchableOpacity
-                style={[styles.mediaButton, { flex: 1, marginBottom: 0 }]}
-                onPress={() => setReviewData(null)}
-                disabled={loading}
-              >
-                <Text style={styles.mediaButtonText}>Edit</Text>
-              </TouchableOpacity>
+            <View style={styles.mediaGrid}>
+              {mediaList.map((item, index) => (
+                <View key={`${item.uri}-${index}`} style={styles.mediaItem}>
+                  {item.type === 'video' ? (
+                    <View style={[styles.preview, styles.videoPreview]}>
+                      <Ionicons name="videocam" size={30} color="#FFFFFF" />
+                      <Text style={styles.videoLabel} numberOfLines={2}>
+                        {item.fileName || 'Selected video'}
+                      </Text>
+                    </View>
+                  ) : (
+                    <Image source={{ uri: item.uri }} style={styles.preview} />
+                  )}
 
-              <TouchableOpacity
-                style={[styles.sendButton, { flex: 1 }]}
-                onPress={handlePublish}
-                disabled={loading}
-              >
-                <Text style={styles.sendButtonText}>Post to Instagram</Text>
-              </TouchableOpacity>
+                  {!reviewData && (
+                    <TouchableOpacity
+                      style={styles.removeMediaButton}
+                      onPress={() => removeMediaItem(index)}
+                      disabled={loading}
+                    >
+                      <Ionicons name="close" size={17} color="#FFFFFF" />
+                    </TouchableOpacity>
+                  )}
+                </View>
+              ))}
             </View>
           </View>
         )}
 
-        {loading && (
+        {loading && !reviewData && (
           <View style={{ alignItems: 'center', marginVertical: 15 }}>
             <ActivityIndicator size="large" color="#833AB4" />
-            {!!statusText && <Text style={[styles.messageText, { marginTop: 8 }]}>{statusText}</Text>}
+            {!!statusText && (
+              <Text style={[styles.messageText, { marginTop: 8 }]}>{statusText}</Text>
+            )}
           </View>
         )}
       </View>
 
+      <Modal
+        visible={!!reviewData}
+        transparent
+        animationType="fade"
+        onRequestClose={() => {
+          if (!loading) setReviewData(null);
+        }}
+      >
+        <Pressable
+          style={styles.modalOverlay}
+          onPress={() => {
+            if (!loading) setReviewData(null);
+          }}
+        >
+          <Pressable style={styles.modalCard} onPress={() => {}}>
+            <ScrollView
+              showsVerticalScrollIndicator={false}
+              contentContainerStyle={styles.modalScrollContent}
+            >
+              <Text style={styles.modalTitle}>Verify Post Details</Text>
+
+              <Text style={styles.modalMeta}>
+                Type:{' '}
+                <Text style={styles.modalMetaValue}>
+                  {postType === 'REEL' ? 'Reel' : mediaList.length > 1 ? 'Carousel Post' : 'Post'}
+                </Text>
+              </Text>
+
+              <Text style={styles.modalMeta}>
+                Account:{' '}
+                <Text style={styles.modalMetaValue}>
+                  {connectedAccount
+                    ? `@${connectedAccount.username || connectedAccount.instagramUserId}`
+                    : 'Not connected'}
+                </Text>
+              </Text>
+
+              <Text style={styles.modalMeta}>
+                Media:{' '}
+                <Text style={styles.modalMetaValue}>
+                  {mediaList.length} {mediaList.length === 1 ? 'item' : 'items'}
+                </Text>
+              </Text>
+
+              <Text style={styles.modalLabel}>Final Caption</Text>
+              <TextInput
+                style={styles.modalInput}
+                value={reviewData?.caption || ''}
+                onChangeText={(text) => setReviewData({ ...reviewData, caption: text })}
+                multiline
+                editable={!loading}
+              />
+
+              {loading && (
+                <View style={styles.modalLoadingBox}>
+                  <ActivityIndicator size="small" color="#833AB4" />
+                  {!!statusText && <Text style={styles.modalLoadingText}>{statusText}</Text>}
+                </View>
+              )}
+            </ScrollView>
+
+            <View style={styles.modalActions}>
+              <TouchableOpacity
+                style={styles.modalEditButton}
+                onPress={() => setReviewData(null)}
+                disabled={loading}
+              >
+                <Text style={styles.modalEditButtonText}>Edit</Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={styles.modalPostButton}
+                onPress={handlePublish}
+                disabled={loading}
+              >
+                <Text style={styles.modalPostButtonText}>{loading ? 'Posting...' : 'Post'}</Text>
+              </TouchableOpacity>
+            </View>
+          </Pressable>
+        </Pressable>
+      </Modal>
+
       {!reviewData && (
         <View style={styles.inputArea}>
-          <TouchableOpacity style={styles.mediaButton} onPress={pickMedia} disabled={loading}>
-            <Text style={styles.mediaButtonText}>+ Add Photo / Video</Text>
-          </TouchableOpacity>
+          <View style={{ flexDirection: 'row', gap: 10, marginBottom: 10 }}>
+            <TouchableOpacity
+              style={[styles.mediaButton, { flex: 1, marginBottom: 0 }]}
+              onPress={pickPostMedia}
+              disabled={loading}
+            >
+              <Text style={styles.mediaButtonText}>Posts</Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={[styles.mediaButton, { flex: 1, marginBottom: 0 }]}
+              onPress={pickReelMedia}
+              disabled={loading}
+            >
+              <Text style={styles.mediaButtonText}>Reel</Text>
+            </TouchableOpacity>
+          </View>
 
           <TextInput
             style={styles.input}
@@ -249,7 +400,11 @@ export default function CreatePostScreen({ navigation }) {
             editable={!loading}
           />
 
-          <TouchableOpacity style={styles.sendButton} onPress={handlePreparePost} disabled={loading}>
+          <TouchableOpacity
+            style={styles.sendButton}
+            onPress={handlePreparePost}
+            disabled={loading}
+          >
             <Text style={styles.sendButtonText}>Review & Verify</Text>
           </TouchableOpacity>
         </View>

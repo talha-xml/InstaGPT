@@ -25,11 +25,6 @@ export default function DashboardScreen({ navigation: navigationProp }) {
   const [instagramLoading, setInstagramLoading] = useState(true);
   const [agentStatus, setAgentStatus] = useState('stopped');
   const [agentLoading, setAgentLoading] = useState(false);
-  const [agentStats, setAgentStats] = useState({
-    publishedCount: 0,
-    interactionsCount: 0,
-    followersAnalyzedCount: 0
-  });
 
   // Check backend connection when dashboard opens
   useEffect(() => {
@@ -50,8 +45,6 @@ export default function DashboardScreen({ navigation: navigationProp }) {
     };
 
     testBackend();
-
-    const avatarInitial = userName.trim() ? userName.trim().charAt(0).toUpperCase() : 'U';
 
     return () => {
       isMounted = false;
@@ -80,14 +73,13 @@ export default function DashboardScreen({ navigation: navigationProp }) {
 
           if (isActive) {
             setInstagramAccounts(data.accounts || []);
+
             if (userData?.user?.name) {
               setUserName(userData.user.name);
             }
+
             if (agentData?.agent) {
               setAgentStatus(agentData.agent.status || 'stopped');
-            }
-            if (agentData?.stats) {
-              setAgentStats(agentData.stats);
             }
           }
         } catch (error) {
@@ -104,8 +96,6 @@ export default function DashboardScreen({ navigation: navigationProp }) {
       };
 
       loadInstagramAccounts();
-
-      const avatarInitial = userName.trim() ? userName.trim().charAt(0).toUpperCase() : 'U';
 
       return () => {
         isActive = false;
@@ -129,6 +119,7 @@ export default function DashboardScreen({ navigation: navigationProp }) {
     try {
       setAgentLoading(true);
       const token = await getToken();
+
       if (!token) {
         throw new Error('Please log in again.');
       }
@@ -201,6 +192,7 @@ export default function DashboardScreen({ navigation: navigationProp }) {
                         {userName}
                       </Text>
                     </View>
+
                     <View style={styles.dropdownDivider} />
                   </>
                 )}
@@ -305,7 +297,7 @@ export default function DashboardScreen({ navigation: navigationProp }) {
             {!connectedAccount
               ? 'Your agent is currently inactive. Connect Instagram before activating it.'
               : agentStatus === 'active'
-              ? 'Your agent is active and managing scheduled posts & human-like interactions.'
+              ? 'Your agent is active and managing scheduled posts & interactions.'
               : 'Your Instagram account is connected. Activate the agent to start.'}
           </Text>
 
@@ -324,26 +316,6 @@ export default function DashboardScreen({ navigation: navigationProp }) {
                 : 'Activate Agent'}
             </Text>
           </TouchableOpacity>
-        </View>
-
-        {/* Overview */}
-        <Text style={styles.sectionTitle}>Overview</Text>
-
-        <View style={styles.statsContainer}>
-          <View style={styles.statCard}>
-            <Text style={[styles.statNumber, styles.purpleText]}>{agentStats.publishedCount}</Text>
-            <Text style={styles.statLabel}>Published</Text>
-          </View>
-
-          <View style={styles.statCard}>
-            <Text style={[styles.statNumber, styles.pinkText]}>0</Text>
-            <Text style={styles.statLabel}>Analyzed</Text>
-          </View>
-
-          <View style={styles.statCard}>
-            <Text style={[styles.statNumber, styles.orangeText]}>0</Text>
-            <Text style={styles.statLabel}>Drafts</Text>
-          </View>
         </View>
 
         {/* Management */}

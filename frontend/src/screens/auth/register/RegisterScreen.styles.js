@@ -3,7 +3,7 @@ import { StyleSheet } from 'react-native';
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#F8F4FA'
+    backgroundColor: '#FFF9FC'
   },
 
   content: {
@@ -13,26 +13,28 @@ const styles = StyleSheet.create({
   },
 
   header: {
-    marginBottom: 25
+    marginBottom: 30
   },
 
   logo: {
-    fontSize: 32,
-    fontWeight: 'bold',
-    color: '#833AB4',
-    marginBottom: 25
+    fontSize: 34,
+    fontWeight: '800',
+    color: '#C13584',
+    marginBottom: 27,
+    letterSpacing: -0.8
   },
 
   heading: {
-    fontSize: 29,
-    fontWeight: 'bold',
-    color: '#24112F'
+    fontSize: 30,
+    fontWeight: '800',
+    color: '#262626',
+    letterSpacing: -0.5
   },
 
   subtitle: {
     fontSize: 14,
-    color: '#786A80',
-    marginTop: 8,
+    color: '#8E8E8E',
+    marginTop: 9,
     lineHeight: 21
   },
 
@@ -43,24 +45,24 @@ const styles = StyleSheet.create({
   label: {
     fontSize: 14,
     fontWeight: '700',
-    color: '#392344',
+    color: '#383044',
     marginBottom: 8,
-    marginTop: 13
+    marginTop: 15
   },
 
   input: {
-    height: 52,
+    height: 54,
     backgroundColor: '#FFFFFF',
     borderWidth: 1,
-    borderColor: '#DCCBE5',
-    borderRadius: 12,
-    paddingHorizontal: 15,
+    borderColor: '#E8DCEB',
+    borderRadius: 13,
+    paddingHorizontal: 16,
     fontSize: 14,
-    color: '#24112F'
+    color: '#262626'
   },
 
   error: {
-    color: '#C1355B',
+    color: '#D93055',
     fontSize: 13,
     marginTop: 12
   },
@@ -68,53 +70,62 @@ const styles = StyleSheet.create({
   button: {
     height: 54,
     backgroundColor: '#C13584',
-    borderRadius: 12,
+    borderRadius: 13,
     justifyContent: 'center',
     alignItems: 'center',
-    marginTop: 25
+    marginTop: 27,
+    shadowColor: '#C13584',
+    shadowOffset: {
+      width: 0,
+      height: 5
+    },
+    shadowOpacity: 0.18,
+    shadowRadius: 8,
+    elevation: 4
   },
 
   buttonText: {
     color: '#FFFFFF',
     fontSize: 16,
-    fontWeight: 'bold'
+    fontWeight: '800',
+    letterSpacing: 0.3
   },
 
   footer: {
     flexDirection: 'row',
     justifyContent: 'center',
     alignItems: 'center',
-    marginTop: 25,
+    marginTop: 27,
     gap: 5
   },
 
   footerText: {
     fontSize: 14,
-    color: '#786A80'
+    color: '#8E8E8E'
   },
 
   link: {
     fontSize: 14,
     color: '#C13584',
-    fontWeight: 'bold'
+    fontWeight: '800'
   },
 
   passwordContainer: {
-    height: 52,
+    height: 54,
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: '#FFFFFF',
     borderWidth: 1,
-    borderColor: '#DCCBE5',
-    borderRadius: 12
+    borderColor: '#E8DCEB',
+    borderRadius: 13
   },
 
   passwordInput: {
     flex: 1,
     height: '100%',
-    paddingHorizontal: 15,
+    paddingHorizontal: 16,
     fontSize: 14,
-    color: '#24112F'
+    color: '#262626'
   },
 
   eyeButton: {

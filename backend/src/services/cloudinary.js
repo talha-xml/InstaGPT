@@ -14,6 +14,10 @@ const uploadToCloudinary = async (filePath) => {
         folder: 'instagpt/media'
     });
 
+    if (!result?.secure_url) {
+        throw new Error('Cloudinary did not return a secure media URL.');
+    }
+
     return {
         mediaUrl: result.secure_url,
         publicId: result.public_id,
@@ -21,4 +25,19 @@ const uploadToCloudinary = async (filePath) => {
     };
 };
 
+const deleteFromCloudinary = async (publicId, resourceType = 'image') => {
+    if (!publicId) return null;
+
+    cloudinary.config({
+        cloud_name: process.env.CLOUDINARY_CLOUD_NAME,
+        api_key: process.env.CLOUDINARY_API_KEY,
+        api_secret: process.env.CLOUDINARY_API_SECRET
+    });
+
+    return cloudinary.uploader.destroy(publicId, {
+        resource_type: resourceType
+    });
+};
+
 module.exports = uploadToCloudinary;
+module.exports.deleteFromCloudinary = deleteFromCloudinary;

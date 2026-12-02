@@ -154,3 +154,89 @@ export async function disconnectInstagram(token, accountId = null) {
     token
   );
 }
+
+// Upload media (image/video) to Cloudinary via backend
+export async function uploadMedia(token, mediaAsset) {
+  const formData = new FormData();
+  const uri = mediaAsset.uri;
+  const filename = mediaAsset.fileName || uri.split('/').pop() || 'upload.jpg';
+  const match = /\.(\w+)$/.exec(filename);
+  const ext = match ? match[1].toLowerCase() : 'jpg';
+  const mimeType =
+    mediaAsset.mimeType ||
+    (mediaAsset.type === 'video' ? `video/${ext}` : `image/${ext === 'jpg' ? 'jpeg' : ext}`);
+
+  formData.append('media', {
+    uri,
+    name: filename,
+    type: mimeType
+  });
+
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open('POST', `${API_BASE_URL}/api/media/upload`);
+    xhr.setRequestHeader('Authorization', `Bearer ${token}`);
+    xhr.timeout = 30000;
+
+    xhr.onload = () => {
+      let data = {};
+      try {
+        data = JSON.parse(xhr.responseText || '{}');
+      } catch {
+        data = {};
+      }
+
+      if (xhr.status >= 200 && xhr.status < 300) {
+        resolve(data);
+      } else {
+        reject(new Error(data.details || data.message || `Media upload failed (${xhr.status}).`));
+      }
+    };
+
+    xhr.onerror = () => {
+      reject(new Error('Network error while uploading media.'));
+    };
+
+    xhr.ontimeout = () => {
+      reject(new Error('Media upload timed out. Please try a smaller file or check your connection.'));
+    };
+
+    xhr.send(formData);
+  });
+}
+
+// Generate caption and hashtags using AI
+export async function generateCaption(token, topic, tone = 'friendly and authentic') {
+  return apiRequest(
+    '/api/agent/caption',
+    {
+      method: 'POST',
+      body: JSON.stringify({ topic, tone })
+    },
+    token
+  );
+}
+
+// Create Instagram media container
+export async function createInstagramMediaContainer(token, accountId, imageUrl, caption) {
+  return apiRequest(
+    '/api/instagram/media/container',
+    {
+      method: 'POST',
+      body: JSON.stringify({ accountId, imageUrl, caption })
+    },
+    token
+  );
+}
+
+// Publish Instagram media container
+export async function publishInstagramMedia(token, accountId, containerId) {
+  return apiRequest(
+    '/api/instagram/media/publish',
+    {
+      method: 'POST',
+      body: JSON.stringify({ accountId, containerId })
+    },
+    token
+  );
+}

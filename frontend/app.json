@@ -22,7 +22,11 @@
     "web": {
       "favicon": "./assets/favicon.png"
     },
-    "plugins": ["expo-secure-store", "expo-web-browser"],
+    "plugins": [
+      "expo-secure-store",
+      "expo-web-browser",
+      "expo-font"
+    ],
     "extra": {
       "eas": {
         "projectId": "01aaf793-2eab-459d-bec4-8201f7321498"

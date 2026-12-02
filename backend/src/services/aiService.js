@@ -47,17 +47,21 @@ async function callLLM(systemPrompt, userPrompt) {
 }
 
 async function generateCaptionAndHashtags(topic, tone = 'friendly and authentic') {
-  const result = await callLLM(
-    'You are an Instagram social media assistant. Generate a natural, human-sounding caption and 5-8 relevant hashtags. Return JSON with keys "caption" and "hashtags".',
-    `Topic/Context: ${topic}\nTone: ${tone}`
-  );
+  try {
+    const result = await callLLM(
+      'You are an Instagram social media assistant. Generate a natural, human-sounding caption and 5-8 relevant hashtags. Return JSON with keys "caption" and "hashtags".',
+      `Topic/Context: ${topic}\nTone: ${tone}`
+    );
 
-  if (result) {
-    try {
-      return JSON.parse(result.replace(/```json|```/g, '').trim());
-    } catch {
-      return { caption: result, hashtags: '' };
+    if (result) {
+      try {
+        return JSON.parse(result.replace(/```json|```/g, '').trim());
+      } catch {
+        return { caption: result, hashtags: '' };
+      }
     }
+  } catch (error) {
+    console.warn('LLM caption generation unavailable, using fallback:', error.message);
   }
 
   return {

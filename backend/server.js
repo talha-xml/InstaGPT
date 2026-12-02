@@ -334,10 +334,11 @@ app.post('/api/media/upload', (req, res) => {
         publicId: result.publicId
       });
     } catch (error) {
+      console.error('Cloudinary upload error:', error);
       res.status(500).json({
         status: 'error',
         message: 'Media upload failed.',
-        details: error.message
+        details: error.message || 'Unknown upload error'
       });
     } finally {
       await fs.unlink(req.file.path).catch(() => {});

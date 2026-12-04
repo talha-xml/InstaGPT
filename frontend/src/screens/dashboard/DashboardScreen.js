@@ -138,8 +138,8 @@ export default function DashboardScreen({ navigation: navigationProp }) {
 
   const managementItems = [
     {
-      title: 'Create Post',
-      description: 'Chat with AI to prepare and publish posts'
+      title: 'Publish & Schedule Posts',
+      description: 'Chat with AI to prepare or schedule posts'
     },
     {
       title: 'Audience Analysis',
@@ -152,10 +152,6 @@ export default function DashboardScreen({ navigation: navigationProp }) {
     {
       title: 'Messages & Follow-ups',
       description: 'Manage personalized messages'
-    },
-    {
-      title: 'Schedule & Preferences',
-      description: 'Configure agent activity'
     },
     {
       title: 'Activity History',
@@ -201,7 +197,7 @@ export default function DashboardScreen({ navigation: navigationProp }) {
                   style={styles.dropdownItem}
                   onPress={() => {
                     setMenuVisible(false);
-                    showComingSoon('Settings');
+                    navigation.navigate('Settings');
                   }}
                 >
                   <Text style={styles.dropdownText}>Settings</Text>
@@ -327,7 +323,10 @@ export default function DashboardScreen({ navigation: navigationProp }) {
               key={index}
               style={styles.managementCard}
               onPress={() => {
-                if (item.title === 'Create Post') {
+                if (
+                  item.title === 'Publish & Schedule Posts' ||
+                  item.title === 'Publish Posts'
+                ) {
                   navigation.navigate('CreatePost');
                 } else {
                   showComingSoon(item.title);

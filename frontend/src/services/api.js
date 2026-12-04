@@ -40,10 +40,10 @@ async function apiRequest(endpoint, options = {}, token = null, timeoutMs = REQU
       signal: controller.signal
     });
 
-    const data = await response.json();
+    const data = await response.json().catch(() => ({}));
 
     if (!response.ok) {
-      throw new Error(data.message || 'Something went wrong.');
+      throw new Error(data.message || `Request failed (${response.status}).`);
     }
 
     return data;
@@ -76,6 +76,18 @@ export async function loginUser(email, password) {
 // Get currently authenticated user
 export async function getCurrentUser(token) {
   return apiRequest('/api/auth/me', {}, token);
+}
+
+// Delete InstaGPT account
+export async function deleteAccount(token, password) {
+  return apiRequest(
+    '/api/auth/account',
+    {
+      method: 'DELETE',
+      body: JSON.stringify({ password })
+    },
+    token
+  );
 }
 
 // Check backend connection
@@ -143,6 +155,34 @@ export async function stopAgent(token) {
   return apiRequest('/api/agent/stop', { method: 'POST' }, token);
 }
 
+// Parse natural-language schedule date/time via LLM
+export async function parseScheduleDateTime(token, text) {
+  return apiRequest(
+    '/api/agent/parse-schedule',
+    {
+      method: 'POST',
+      body: JSON.stringify({
+        text,
+        timezoneOffsetMinutes: new Date().getTimezoneOffset()
+      })
+    },
+    token,
+    30000
+  );
+}
+
+// Schedule a post for future publishing
+export async function schedulePost(token, payload) {
+  return apiRequest(
+    '/api/agent/posts/schedule',
+    {
+      method: 'POST',
+      body: JSON.stringify(payload)
+    },
+    token
+  );
+}
+
 // Disconnect Instagram account
 export async function disconnectInstagram(token, accountId = null) {
   return apiRequest(
@@ -201,6 +241,84 @@ export async function uploadMedia(token, mediaAsset) {
       reject(new Error('Media upload timed out. Please try a smaller file or check your connection.'));
     };
 
+    xhr.send(formData);
+  });
+}
+
+// Chat with InstaGPT LLM (supports attached images & videos)
+export async function chatWithAgent(
+  token,
+  message,
+  history = [],
+  images = [],
+  mediaSummary = '',
+  postType = 'POST',
+  videos = []
+) {
+  return apiRequest(
+    '/api/agent/chat',
+    {
+      method: 'POST',
+      body: JSON.stringify({ message, history, images, mediaSummary, postType, videos })
+    },
+    token,
+    90000
+  );
+}
+
+export async function createAgentPostDraft(token, draft) {
+  return apiRequest(
+    '/api/agent/posts/drafts',
+    {
+      method: 'POST',
+      body: JSON.stringify(draft)
+    },
+    token
+  );
+}
+
+export async function approveAgentPostDraft(token, draftId, caption, media) {
+  const formData = new FormData();
+  formData.append('caption', caption);
+
+  media.forEach((asset) => {
+    const uri = asset.uri;
+    const filename = asset.fileName || uri.split('/').pop() || 'upload.jpg';
+    const extension = /\.(\w+)$/.exec(filename)?.[1]?.toLowerCase() || 'jpg';
+    const contentType =
+      asset.mimeType ||
+      (asset.type === 'video' ? `video/${extension}` : `image/${extension === 'jpg' ? 'jpeg' : extension}`);
+
+    formData.append('media', {
+      uri,
+      name: filename,
+      type: contentType
+    });
+  });
+
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open('POST', `${API_BASE_URL}/api/agent/posts/drafts/${draftId}/approve`);
+    xhr.setRequestHeader('Authorization', `Bearer ${token}`);
+    xhr.timeout = 240000;
+
+    xhr.onload = () => {
+      let data = {};
+      try {
+        data = JSON.parse(xhr.responseText || '{}');
+      } catch {
+        data = {};
+      }
+
+      if (xhr.status >= 200 && xhr.status < 300) {
+        resolve(data);
+      } else {
+        reject(new Error(data.message || `Post approval failed (${xhr.status}).`));
+      }
+    };
+
+    xhr.onerror = () => reject(new Error('Network error while publishing the approved post.'));
+    xhr.ontimeout = () => reject(new Error('Publishing timed out. Check your post status before retrying.'));
     xhr.send(formData);
   });
 }

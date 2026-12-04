@@ -1,6 +1,10 @@
 const pool = require('../config/database');
 const { decryptToken } = require('../utils/tokenEncryption');
-const { createInstagramMedia, publishInstagramMedia } = require('./instagramApi');
+const {
+  createInstagramMedia,
+  waitForMediaContainer,
+  publishInstagramMedia
+} = require('./instagramApi');
 const { createNotification } = require('../repositories/agentRepository');
 
 let schedulerInterval = null;
@@ -11,28 +15,36 @@ async function processScheduledPosts() {
      FROM scheduled_posts sp
      JOIN instagram_accounts ia ON ia.id = sp.instagram_account_id
      WHERE sp.status = 'scheduled'
-       AND sp.scheduled_for <= NOW()
+       AND sp.scheduled_for::timestamptz <= NOW()
        AND ia.connection_status = 'connected'
      LIMIT 5`
   );
 
   for (const post of duePosts.rows) {
     try {
+      console.log('Publishing due scheduled post:', post.id);
       const accessToken = decryptToken(post.access_token_encrypted);
       const fullCaption = post.hashtags ? `${post.caption}\n\n${post.hashtags}` : post.caption;
+      const isReel = post.media_type === 'REEL';
+      const isVideo = isReel || post.media_type === 'video';
 
-      const container = await createInstagramMedia(
-        post.instagram_user_id,
-        accessToken,
-        post.media_url,
-        fullCaption
-      );
+      const container = await createInstagramMedia(post.instagram_user_id, accessToken, {
+        mediaUrl: post.media_url,
+        mediaType: isVideo ? 'video' : 'image',
+        postType: isReel ? 'REEL' : 'POST',
+        caption: fullCaption
+      });
+
+      if (isVideo) {
+        await waitForMediaContainer(container.id, accessToken);
+      }
 
       const published = await publishInstagramMedia(
         post.instagram_user_id,
         accessToken,
         container.id
       );
+      console.log('Scheduled post published:', post.id, '-> IG media:', published.id);
 
       await pool.query(
         `UPDATE scheduled_posts

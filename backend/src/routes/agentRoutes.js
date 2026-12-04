@@ -11,7 +11,17 @@ const {
   getNotifications
 } = require('../repositories/agentRepository');
 const { findAccountsByUserId } = require('../repositories/instagramAccountRepository');
-const { generateCaptionAndHashtags } = require('../services/aiService');
+const {
+  generateCaptionAndHashtags,
+  chatWithAgent,
+  parseScheduleDateTime
+} = require('../services/aiService');
+const upload = require('../services/mediaUpload');
+const {
+  createAgentPostDraft,
+  publishApprovedAgentPost,
+  cleanupUploadedFiles
+} = require('../services/agentPostService');
 
 const router = express.Router();
 
@@ -97,6 +107,94 @@ router.put('/preferences', async (req, res) => {
   }
 });
 
+// Chat with InstaGPT LLM
+router.post('/chat', async (req, res) => {
+  try {
+    const { message, history, images, mediaSummary, postType, videos } = req.body || {};
+    if (!message || typeof message !== 'string' || !message.trim()) {
+      return res.status(400).json({ status: 'error', message: 'Message is required.' });
+    }
+
+    const reply = await chatWithAgent(
+      message.trim(),
+      Array.isArray(history) ? history : [],
+      Array.isArray(images) ? images : [],
+      typeof mediaSummary === 'string' ? mediaSummary : '',
+      postType,
+      Array.isArray(videos) ? videos : []
+    );
+    res.json({ status: 'success', ...reply });
+  } catch (error) {
+    res.status(500).json({ status: 'error', message: error.message });
+  }
+});
+
+// Create a post draft without uploading media or publishing it.
+router.post('/posts/drafts', async (req, res) => {
+  try {
+    const { accountId, caption, postType, mediaTypes } = req.body || {};
+    if (!accountId || !caption || !postType || !Array.isArray(mediaTypes)) {
+      return res.status(400).json({
+        status: 'error',
+        message: 'accountId, caption, postType, and mediaTypes are required.'
+      });
+    }
+
+    const draft = await createAgentPostDraft(req.user.id, {
+      accountId,
+      caption,
+      postType,
+      mediaTypes
+    });
+
+    res.status(201).json({
+      status: 'success',
+      message: 'Post draft is ready for your review.',
+      draft
+    });
+  } catch (error) {
+    res.status(error.statusCode || 500).json({ status: 'error', message: error.message });
+  }
+});
+
+const receiveApprovedMedia = (req, res, next) => {
+  upload.array('media', 10)(req, res, (error) => {
+    if (error) {
+      return res.status(400).json({ status: 'error', message: error.message });
+    }
+    next();
+  });
+};
+
+// This authenticated endpoint is the only route that publishes agent-prepared posts.
+router.post('/posts/drafts/:draftId/approve', receiveApprovedMedia, async (req, res) => {
+  const files = Array.isArray(req.files) ? req.files : [];
+
+  try {
+    const draftId = Number(req.params.draftId);
+    if (!Number.isSafeInteger(draftId) || draftId < 1) {
+      return res.status(400).json({ status: 'error', message: 'Invalid post draft ID.' });
+    }
+
+    const result = await publishApprovedAgentPost({
+      userId: req.user.id,
+      draftId,
+      caption: req.body.caption,
+      files
+    });
+
+    res.json({
+      status: 'success',
+      message: 'Instagram post published successfully.',
+      ...result
+    });
+  } catch (error) {
+    res.status(error.statusCode || 500).json({ status: 'error', message: error.message });
+  } finally {
+    await cleanupUploadedFiles(files);
+  }
+});
+
 // Generate caption and hashtags for user-prepared post
 router.post('/caption', async (req, res) => {
   try {
@@ -107,6 +205,20 @@ router.post('/caption', async (req, res) => {
 
     const generated = await generateCaptionAndHashtags(topic, tone);
     res.json({ status: 'success', ...generated });
+  } catch (error) {
+    res.status(500).json({ status: 'error', message: error.message });
+  }
+});
+
+// Parse natural-language schedule date/time using LLM
+router.post('/parse-schedule', async (req, res) => {
+  try {
+    const { text, timezoneOffsetMinutes = 0 } = req.body || {};
+    if (!text || typeof text !== 'string') {
+      return res.status(400).json({ status: 'error', message: 'Date/time text is required.' });
+    }
+    const iso = await parseScheduleDateTime(text.trim(), Number(timezoneOffsetMinutes) || 0);
+    res.json({ status: 'success', iso });
   } catch (error) {
     res.status(500).json({ status: 'error', message: error.message });
   }

@@ -1,5 +1,83 @@
 import { StyleSheet } from 'react-native';
 
+export const markdownStyles = {
+  body: {
+    color: '#262626',
+    fontSize: 14,
+    lineHeight: 22
+  },
+
+  heading1: {
+    fontSize: 22,
+    fontWeight: 'bold',
+    color: '#262626',
+    marginBottom: 8
+  },
+
+  heading2: {
+    fontSize: 19,
+    fontWeight: 'bold',
+    color: '#262626',
+    marginBottom: 6
+  },
+
+  heading3: {
+    fontSize: 16,
+    fontWeight: 'bold',
+    color: '#262626',
+    marginBottom: 5
+  },
+
+  strong: {
+    fontWeight: 'bold',
+    color: '#262626'
+  },
+
+  em: {
+    fontStyle: 'italic'
+  },
+
+  bullet_list: {
+    marginVertical: 5
+  },
+
+  ordered_list: {
+    marginVertical: 5
+  },
+
+  list_item: {
+    marginVertical: 3
+  },
+
+  paragraph: {
+    marginVertical: 4
+  },
+
+  code_inline: {
+    backgroundColor: '#F2EAF2',
+    color: '#833AB4',
+    paddingHorizontal: 4
+  },
+
+  fence: {
+    backgroundColor: '#F5F1F8',
+    padding: 10,
+    borderRadius: 8
+  },
+
+  blockquote: {
+    backgroundColor: '#F7F1FA',
+    borderLeftColor: '#833AB4',
+    borderLeftWidth: 3,
+    paddingHorizontal: 10
+  },
+
+  link: {
+    color: '#833AB4',
+    textDecorationLine: 'underline'
+  }
+};
+
 export default StyleSheet.create({
   container: {
     flex: 1,
@@ -45,7 +123,8 @@ export default StyleSheet.create({
     alignSelf: 'flex-start',
     maxWidth: '90%',
     borderWidth: 1,
-    borderColor: '#F0E5F0'
+    borderColor: '#F0E5F0',
+    marginVertical: 6
   },
 
   agentLabel: {
@@ -60,7 +139,9 @@ export default StyleSheet.create({
     lineHeight: 22
   },
 
+  // Selected media container
   mediaContainer: {
+    width: '100%',
     marginTop: 20,
     backgroundColor: '#FFFFFF',
     padding: 12,
@@ -69,28 +150,28 @@ export default StyleSheet.create({
     borderColor: '#F0E5F0'
   },
 
-  // Selected media grid
   mediaGrid: {
+    width: '100%',
     flexDirection: 'row',
     flexWrap: 'wrap',
-    justifyContent: 'space-between',
+    justifyContent: 'flex-start',
     marginTop: 12
   },
 
   mediaItem: {
-    width: '48.5%',
+    width: '31.8%',
     aspectRatio: 1,
+    marginRight: '1.5%',
+    marginBottom: 8,
     position: 'relative',
-    borderRadius: 12,
+    borderRadius: 8,
     overflow: 'hidden',
-    backgroundColor: '#F3EAF1',
-    marginBottom: 10
+    backgroundColor: '#F3EAF1'
   },
 
   preview: {
     width: '100%',
     height: '100%',
-    borderRadius: 12,
     resizeMode: 'cover'
   },
 
@@ -98,25 +179,24 @@ export default StyleSheet.create({
     backgroundColor: '#833AB4',
     justifyContent: 'center',
     alignItems: 'center',
-    padding: 12
+    padding: 5
   },
 
   videoLabel: {
     color: '#FFFFFF',
-    fontSize: 12,
+    fontSize: 10,
     fontWeight: '600',
     textAlign: 'center',
-    marginTop: 8
+    marginTop: 5
   },
 
-  // Cross button on each media item
   removeMediaButton: {
     position: 'absolute',
-    top: 7,
-    right: 7,
-    width: 27,
-    height: 27,
-    borderRadius: 14,
+    top: 5,
+    right: 5,
+    width: 23,
+    height: 23,
+    borderRadius: 12,
     backgroundColor: 'rgba(0, 0, 0, 0.7)',
     alignItems: 'center',
     justifyContent: 'center',
@@ -124,7 +204,6 @@ export default StyleSheet.create({
     elevation: 3
   },
 
-  // Retained existing styles
   mediaName: {
     color: '#383044',
     fontSize: 14
@@ -135,36 +214,101 @@ export default StyleSheet.create({
     marginTop: 10
   },
 
+  // Chat input area
   inputArea: {
     borderTopWidth: 1,
     borderTopColor: '#F0E5F0',
-    paddingTop: 15
+    paddingTop: 15,
+    position: 'relative',
+    overflow: 'visible'
   },
 
-  mediaButton: {
-    backgroundColor: '#FCE8F3',
-    padding: 12,
+  // Square grid for media displayed inside chat messages
+  chatMediaGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    width: '100%',
+    gap: 6
+  },
+
+  chatMediaItem: {
+    width: '31.5%',
+    aspectRatio: 1,
+    borderRadius: 8,
+    overflow: 'hidden',
+    backgroundColor: '#F3EAF1'
+  },
+
+  chatMediaImage: {
+    width: '100%',
+    height: '100%',
+    resizeMode: 'cover'
+  },
+
+  // Compact attachment dropdown
+  attachmentMenu: {
+    position: 'absolute',
+    bottom: 68,
+    left: 10,
+    minWidth: 105,
+    backgroundColor: '#FFFFFF',
     borderRadius: 10,
-    alignItems: 'center',
-    marginBottom: 12
+    borderWidth: 1,
+    borderColor: '#E5DCF5',
+    overflow: 'hidden',
+    zIndex: 1000,
+    elevation: 10
   },
 
-  mediaButtonText: {
-    color: '#C13584',
-    fontSize: 14,
-    fontWeight: '600'
+  attachmentOption: {
+    paddingVertical: 11,
+    paddingHorizontal: 16
+  },
+
+  attachmentOptionText: {
+    color: '#5927A8',
+    fontWeight: '600',
+    fontSize: 14
+  },
+
+  // ChatGPT-style input container
+  chatInputContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#EAD5E5',
+    borderRadius: 25,
+    paddingHorizontal: 10,
+    minHeight: 52
+  },
+
+  // Attachment icon inside the input
+  attachmentIcon: {
+    width: 34,
+    height: 42,
+    alignItems: 'center',
+    justifyContent: 'center'
   },
 
   input: {
-    backgroundColor: '#FFFFFF',
+    flex: 1,
     color: '#262626',
-    padding: 14,
-    borderRadius: 12,
-    minHeight: 90,
-    textAlignVertical: 'top',
+    paddingVertical: 12,
+    paddingHorizontal: 5,
+    minHeight: 48,
+    maxHeight: 120,
+    textAlignVertical: 'center',
     fontSize: 15,
-    borderWidth: 1,
-    borderColor: '#EAD5E5'
+    borderWidth: 0
+  },
+
+  // Send icon
+  sendIcon: {
+    width: 36,
+    height: 42,
+    alignItems: 'center',
+    justifyContent: 'center'
   },
 
   sendButton: {
@@ -181,6 +325,7 @@ export default StyleSheet.create({
     fontSize: 15
   },
 
+  // Review modal
   modalOverlay: {
     flex: 1,
     backgroundColor: 'rgba(0, 0, 0, 0.55)',

@@ -77,3 +77,29 @@ def test_agent(request: MessageRequest):
         }
 
     return response_data
+
+
+@app.post("/agent/chat")
+def chat_agent(request: MessageRequest):
+    result = graph.invoke(
+        {
+            "message": request.message,
+            "processed_message": "",
+            "response": "",
+            "action_type": request.action_type,
+            "instagram_connected": request.instagram_connected,
+            "permission_available": request.permission_available,
+            "is_public": request.is_public,
+            "caption": request.caption,
+            "media_url": request.media_url,
+            "media_type": request.media_type,
+        }
+    )
+
+    action = "prepare_post" if result.get("action_type") == "publish_post" else "chat"
+    return {
+        "reply": result.get("response", ""),
+        "action": action,
+        "caption": result.get("caption") or request.caption or "",
+        "decision_status": result.get("decision_status", "success"),
+    }

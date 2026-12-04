@@ -4,14 +4,11 @@ const {
   getInstagramMedia,
   createInstagramMedia,
   createInstagramCarousel,
-  waitForMediaContainer,
   getInstagramMediaStatus,
-  publishInstagramMedia
 } = require('./src/services/instagramApi');
 const express = require('express');
 const cors = require('cors');
 const uploadToCloudinary = require('./src/services/cloudinary');
-const { deleteFromCloudinary } = require('./src/services/cloudinary');
 const upload = require('./src/services/mediaUpload');
 const fs = require('fs/promises');
 require('dotenv').config();
@@ -55,7 +52,7 @@ const getUserInstagramAccount = async (req) => {
 };
 
 app.use(cors());
-app.use(express.json());
+app.use(express.json({ limit: '25mb' }));
 app.use('/api/auth', authRoutes);
 
 // Instagram OAuth routes
@@ -289,59 +286,6 @@ app.get('/api/instagram/media/container/:containerId', async (req, res) => {
       status: 'success',
       message: 'Instagram container status fetched.',
       data: status
-    });
-  } catch (error) {
-    res.status(500).json({
-      status: 'error',
-      message: error.message
-    });
-  }
-});
-
-// Publish Instagram Media
-app.post('/api/instagram/media/publish', async (req, res) => {
-  try {
-    const { containerId, publicId, mediaType, postType, publicIds } = req.body;
-
-    if (!containerId) {
-      return res.status(400).json({
-        status: 'error',
-        message: 'Container ID is required.'
-      });
-    }
-
-    const { instagramAccountId, accessToken } = await getUserInstagramAccount(req);
-
-    if (mediaType === 'video' || postType === 'REEL' || postType === 'CAROUSEL') {
-      await waitForMediaContainer(containerId, accessToken);
-    }
-
-    const result = await publishInstagramMedia(instagramAccountId, accessToken, containerId);
-
-    // Clean up temporary Cloudinary assets only after Instagram publish succeeds
-    const assetsToDelete = Array.isArray(publicIds)
-      ? publicIds
-      : publicId
-      ? [{ publicId, mediaType: mediaType || 'image' }]
-      : [];
-
-    for (const asset of assetsToDelete) {
-      if (asset?.publicId) {
-        try {
-          const cleanupResult = await deleteFromCloudinary(
-            asset.publicId,
-            asset.mediaType || 'image'
-          );
-          console.log('Cloudinary cleanup:', cleanupResult?.result || cleanupResult);
-        } catch (err) {
-          console.warn('Cloudinary cleanup warning:', err.message);
-        }
-      }
-    }
-    res.json({
-      status: 'success',
-      message: 'Instagram post published successfully!',
-      mediaId: result.id
     });
   } catch (error) {
     res.status(500).json({

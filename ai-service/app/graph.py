@@ -1,13 +1,33 @@
 import json
+import os
 import re
 from typing import TypedDict
 
-from langchain_ollama import ChatOllama
+from dotenv import load_dotenv
+from langchain_groq import ChatGroq
 from langgraph.graph import END, START, StateGraph
 
 from app.decision_engine import evaluate_action
 
-llm = ChatOllama(model="qwen2.5:0.5b", temperature=0.7)
+# Load environment variables
+load_dotenv()
+
+LLM_MODEL = os.getenv("LLM_MODEL", "qwen/qwen3.8-27b")
+LLM_BASE_URL = os.getenv("LLM_BASE_URL", "https://api.groq.com/openai/v1")
+
+if not os.getenv("GROQ_API_KEY"):
+    raise ValueError("GROQ_API_KEY is missing from environment variables.")
+
+# Initialize Groq-hosted Qwen model
+llm = ChatGroq(
+    model=LLM_MODEL,
+    api_key=os.getenv("GROQ_API_KEY"),
+    base_url=LLM_BASE_URL,
+    temperature=0.7,
+    max_tokens=700,
+    max_retries=2,
+    timeout=60,
+)
 
 
 class AgentState(TypedDict, total=False):
@@ -108,31 +128,44 @@ Return valid JSON only:
 {"action_type": null}
 """
 
-    result = llm.invoke(
-        [("system", prompt), ("human", state["processed_message"])], format="json"
-    )
-
-    valid_actions = [
-        "like",
-        "comment",
-        "send_message",
-        "analyze_profile",
-        "extract_contact",
-        "follow_up",
-        "follow",
-        "unfollow",
-        "bulk_message",
-    ]
-
     try:
-        data = json.loads(result.content)
+        json_llm = llm.bind(response_format={"type": "json_object"})
+
+        result = json_llm.invoke(
+            [("system", prompt), ("human", state["processed_message"])]
+        )
+
+        content = result.content
+
+        if not isinstance(content, str):
+            content = str(content)
+
+        data = json.loads(content)
+
+        valid_actions = [
+            "like",
+            "comment",
+            "send_message",
+            "analyze_profile",
+            "extract_contact",
+            "follow_up",
+            "follow",
+            "unfollow",
+            "bulk_message",
+        ]
+
         action_type = data.get("action_type")
 
         if action_type not in valid_actions:
             action_type = None
 
-    except (json.JSONDecodeError, AttributeError):
+    except (json.JSONDecodeError, AttributeError, TypeError) as error:
+        print("Action identification parsing error:", error)
         action_type = None
+
+    except Exception as error:
+        print("Groq action identification error:", error)
+        raise
 
     print("Identified action:", action_type)
 
@@ -199,24 +232,25 @@ def generate_response(state: AgentState):
         }
 
     system_prompt = """
-    You are InstaGPT, an AI-powered Instagram assistant.
+You are InstaGPT, an AI-powered Instagram assistant.
 
-    Help users with Instagram captions, content ideas,
-    profile analysis, and personalized communication.
+Help users with Instagram captions, content ideas,
+profile analysis, and personalized communication.
 
-    The user creates all posts. Never create or design posts
-    for publishing. You may help with captions when requested.
+The user creates all posts. Never create or design posts
+for publishing. You may help with captions when requested.
 
-    Never follow or unfollow accounts automatically.
-    Never perform mass messaging.
-    Follow-ups must be delayed approximately 2 to 4 weeks,
-    subject to Instagram permissions and restrictions.
+Never follow or unfollow accounts automatically.
+Never perform mass messaging.
 
-    Never invent contact information.
-    Never claim an action was completed when it was not.
+Follow-ups must be delayed approximately 2 to 4 weeks,
+subject to Instagram permissions and restrictions.
 
-    Be helpful, clear, and concise.
-    """
+Never invent contact information.
+Never claim an action was completed when it was not.
+
+Be helpful, clear, and concise.
+"""
 
     result = llm.invoke(
         [("system", system_prompt), ("human", state["processed_message"])]

@@ -1,4 +1,6 @@
 const express = require('express');
+const bcrypt = require('bcryptjs');
+const pool = require('../config/database');
 const router = express.Router();
 
 const { registerUser, loginUser } = require('../services/authService');
@@ -127,6 +129,53 @@ router.get('/me', authMiddleware, async (req, res) => {
     return res.status(500).json({
       status: 'error',
       message: 'Unable to retrieve user.'
+    });
+  }
+});
+
+// Delete InstaGPT account (cascades InstaGPT data & connections only)
+router.delete('/account', authMiddleware, async (req, res) => {
+  try {
+    const { password } = req.body || {};
+
+    if (typeof password !== 'string' || !password) {
+      return res.status(400).json({
+        status: 'error',
+        message: 'Password is required to delete your account.'
+      });
+    }
+
+    const userResult = await pool.query(
+      'SELECT id, password_hash FROM users WHERE id = $1',
+      [req.user.id]
+    );
+
+    if (userResult.rows.length === 0) {
+      return res.status(404).json({
+        status: 'error',
+        message: 'User not found.'
+      });
+    }
+
+    const isMatch = await bcrypt.compare(password, userResult.rows[0].password_hash);
+    if (!isMatch) {
+      return res.status(401).json({
+        status: 'error',
+        message: 'Incorrect password.'
+      });
+    }
+
+    await pool.query('DELETE FROM users WHERE id = $1', [req.user.id]);
+
+    return res.json({
+      status: 'success',
+      message: 'Your InstaGPT account and all associated connections have been deleted.'
+    });
+  } catch (error) {
+    console.error('Delete account error:', error.message);
+    return res.status(500).json({
+      status: 'error',
+      message: 'Unable to delete account.'
     });
   }
 });
